@@ -32,7 +32,7 @@ const ICONS: Record<string, LucideIcon> = {
   zap: Zap,
 };
 
-// Nilai apa pun yang tidak dikenal (mis. hasil Gemini memakai emoji) tetap
+// Nilai apa pun yang tidak dikenal (mis. data lama memakai emoji) tetap
 // dirender apa adanya sebagai teks, bukan ikon yang rusak.
 export function DraftIcon({ name, className }: { name: string; className?: string }) {
   const Icon = ICONS[name];

@@ -199,9 +199,55 @@ def test_08_admin_login_kanban_statistik_cari(page):
     shot(page, "feat-08-admin.png")
 
 
-def test_09_halaman_404_kustom(page):
+def test_09_admin_editor_simpan_dua_kali_tidak_menambah_draft(page):
+    """Simpan ulang poster yang sama memperbarui draft, bukan menambah baris.
+
+    Kuota paket dihitung dari jumlah draft; bug lama membuat setiap klik simpan
+    menambah draft baru sehingga kuota habis hanya karena penyuntingan.
+    """
+    page.goto(f"{BASE}/orders?number={DEMO_NUMBER}", wait_until="domcontentloaded")
+    page.wait_for_selector("[data-testid='track-result']", state="visible")
+
+    order_id = page.evaluate(
+        """() => {
+            const orders = JSON.parse(localStorage.getItem('aether-orders') || '[]');
+            return orders.find((o) => o.order_number === 'UK-ORD-8812')?.id ?? '';
+        }"""
+    )
+    assert order_id, "order demo tidak tersimpan di localStorage"
+
+    page.goto(f"{BASE}/admin/login", wait_until="domcontentloaded")
+    page.fill("input[type='password']", "admin123")
+    page.locator("form button[type='submit']").first.click()
+    page.wait_for_url(re.compile(r"/admin/?$"), timeout=45000)
+
+    page.goto(f"{BASE}/admin/orders/{order_id}", wait_until="domcontentloaded")
+    page.wait_for_selector("#poster-headline", state="visible", timeout=45000)
+
+    def save_with(text):
+        page.fill("#poster-headline", text)
+        page.wait_for_timeout(200)
+        page.locator("button:has-text('Simpan konten poster')").click()
+        page.wait_for_timeout(700)
+
+    save_with("Uji simpan pertama")
+    save_with("Uji simpan kedua")
+    drafts = page.evaluate(
+        """() => {
+            const orders = JSON.parse(localStorage.getItem('aether-orders') || '[]');
+            const order = orders.find((o) => o.order_number === 'UK-ORD-8812');
+            return order?.drafts ?? [];
+        }"""
+    )
+    assert len(drafts) == 1, f"simpan ulang menambah draft: {len(drafts)} baris"
+    assert drafts[0]["ai_generated_content"]["poster"]["headline"] == "Uji simpan kedua", (
+        "konten draft tidak diperbarui"
+    )
+    shot(page, "feat-09-editor-simpan.png")
+
+
+def test_10_halaman_404_kustom(page):
     page.goto(f"{BASE}/halaman-tidak-ada", wait_until="domcontentloaded")
-    page.wait_for_timeout(800)
     body = page.evaluate("() => document.body.innerText")
     assert "tidak ditemukan" in body.lower(), f"404 kustom tidak tampil: {body[:140]}"
 

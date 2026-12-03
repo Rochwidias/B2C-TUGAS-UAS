@@ -247,21 +247,46 @@ export function addBriefPoster(id: string, brief: OrderBriefPayload): AddBriefRe
   return updated ? { ok: true, order: updated } : { ok: false, reason: 'not_found' };
 }
 
-/** Editor menyimpan konten poster (dulu PUT /api/admin/orders/:id/poster). */
-export function savePoster(id: string, content: Draft): StoredOrder | null {
-  return mutateOrder(id, (order) => ({
-    ...appendLog(order, order.status, order.status, '[POSTER] Konten poster disimpan editor.'),
-    drafts: [
-      {
-        id: newId('draft'),
-        template_id: order.template_id,
-        ai_generated_content: content,
-        engine: 'manual',
-        generated_at: nowIso(),
-      },
-      ...order.drafts,
-    ],
-  }));
+/**
+ * Editor menyimpan konten poster (dulu PUT /api/admin/orders/:id/poster).
+ *
+ * `draftId` = draft yang sedang diedit. Menyunting poster yang sama harus
+ * memperbarui baris itu, bukan menambah baris baru: `remaining` dihitung dari
+ * jumlah draft, jadi simpan berulang tanpa id akan menghabiskan kuota paket.
+ * Draft hasil update dipindah ke depan karena UI mengambil drafts[0] sebagai
+ * konten terbaru. Tanpa `draftId` (order belum punya draft) baris baru dibuat.
+ */
+export function savePoster(id: string, content: Draft, draftId?: string | null): StoredOrder | null {
+  return mutateOrder(id, (order) => {
+    const timestamp = nowIso();
+    const existing = draftId ? order.drafts.find((draft) => draft.id === draftId) : null;
+    const logged = appendLog(order, order.status, order.status, '[POSTER] Konten poster disimpan editor.');
+    if (!existing) {
+      return {
+        ...logged,
+        drafts: [
+          {
+            id: newId('draft'),
+            template_id: order.template_id,
+            ai_generated_content: content,
+            engine: 'manual',
+            generated_at: timestamp,
+          },
+          ...order.drafts,
+        ],
+      };
+    }
+    const updated: StoredDraft = {
+      ...existing,
+      ai_generated_content: content,
+      engine: 'manual',
+      generated_at: timestamp,
+    };
+    return {
+      ...logged,
+      drafts: [updated, ...order.drafts.filter((draft) => draft.id !== existing.id)],
+    };
+  });
 }
 
 export interface DeliveryPatch {

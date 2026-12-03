@@ -88,8 +88,9 @@ export interface KanbanColumns {
 
 export type ColumnKey = keyof KanbanColumns;
 
-// Ringkasan dari GET /api/admin/stats. Dipakai baris statistik dashboard supaya
-// angka yang tampil berasal dari data, bukan konstanta di komponen.
+// Ringkasan statistik lokal (dihitung dari store pesanan). Dipakai baris
+// statistik dashboard supaya angka yang tampil berasal dari data, bukan
+// konstanta di komponen.
 export interface AdminStats {
   counts: Record<OrderStatus, number> & { total: number };
   revenue: number;

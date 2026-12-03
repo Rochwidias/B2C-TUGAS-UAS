@@ -48,7 +48,7 @@ function readableInk(background: string): string {
 }
 
 /**
- * Samakan draft poster (§4) dengan bentuk lama selama transisi backend:
+ * Samakan draft poster (§4) dengan bentuk lama dari data tersimpan:
  * `poster`/`points` bila ada, kalau tidak `heroSection`/`features`.
  */
 export function toPosterView(content: Draft): PosterView {
@@ -172,7 +172,7 @@ export default function PosterPreview({ content }: { content: Draft }) {
       </div>
 
       <p className="border-t border-rule px-3 py-2 text-[11px] leading-relaxed text-ink-soft">
-        Judul, poin, dan warna di atas dibaca dari respons server — bukan mockup.
+        Judul, poin, dan warna di atas dibaca dari konten order yang tersimpan — bukan mockup.
       </p>
     </figure>
   );

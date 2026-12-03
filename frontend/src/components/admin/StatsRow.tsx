@@ -1,7 +1,7 @@
 'use client';
 
-// Baris statistik dashboard. Angkanya berasal dari GET /api/admin/stats, bukan
-// konstanta: saat API belum menjawab tampil skeleton, saat kosong tampil 0
+// Baris statistik dashboard. Angkanya dihitung lokal dari store pesanan, bukan
+// konstanta: saat data belum siap tampil skeleton, saat kosong tampil 0
 // (bukan "NaN"/"Rp NaN"), saat gagal tampil sebab + tombol coba lagi.
 
 import { Skeleton } from '@/components/ui/Feedback';

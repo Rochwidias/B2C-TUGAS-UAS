@@ -176,8 +176,8 @@ export function DraftPreview({ draft }: { draft: Draft }) {
       </div>
 
       <p className="border-t border-rule px-4 py-2 font-mono text-[10px] leading-relaxed text-ink-soft">
-        Warna, badge, headline, subheadline, tombol ajakan, dan tiga poin di atas berasal dari
-        respons server — bukan mockup.
+        Warna, badge, headline, subheadline, tombol ajakan, dan tiga poin di atas dibaca dari
+        konten yang tersimpan — bukan mockup.
       </p>
     </div>
   );

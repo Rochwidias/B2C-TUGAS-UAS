@@ -120,6 +120,6 @@ frontend/          Next.js 16 (App Router + TypeScript + Tailwind)
   src/app/         halaman: home, customizer, orders, admin, error, SEO
   src/components/  komponen React (client) — shop, admin, ui
   src/lib/         catalog.ts, packages.ts, orders-store.ts (satu pintu localStorage)
-  middleware.ts    gate halaman /admin/** (cek cookie admin_session)
+  src/proxy.ts     gate halaman /admin/** (cek cookie admin_session; Next 16)
   tests/           uji e2e + fitur (Playwright) dan verify.sh
 ```

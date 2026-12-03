@@ -395,6 +395,7 @@ export default function AdminOrderDetail({ orderId }: { orderId: string }) {
         <section aria-labelledby="editor-poster" className="min-w-0">
           <PosterEditor
             orderId={orderId}
+            draftId={selected?.id ?? null}
             content={content}
             brief={brief}
             contactName={order.contact_name}

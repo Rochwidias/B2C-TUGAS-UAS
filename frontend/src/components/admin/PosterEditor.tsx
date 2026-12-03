@@ -3,7 +3,8 @@
 // Editor konten poster untuk back-office. AI sudah ditarik dari alur: konten
 // (badge, headline, subheadline, tombol ajakan, tiga poin, warna, kontras)
 // disusun manual oleh admin dan disimpan lewat savePoster dari store lokal —
-// store menambah draft `engine: 'manual'`, menulis log, dan menyebar event
+// store memperbarui draft `engine: 'manual'` milik poster ini (atau membuat
+// draft pertama bila belum ada), menulis log, dan menyebar event
 // `craftai:recent-changed` sehingga halaman induk menyegarkan sendiri datanya.
 
 import { useState, type FormEvent, type ReactNode } from 'react';
@@ -15,7 +16,7 @@ import { savePoster } from '@/lib/orders-store';
 import type { Draft as StoreDraft } from '@/components/shop/types';
 import type { Draft, DraftBrief, DraftPoint } from './types';
 
-// Batas teks yang sama dengan yang dipakai backend (docs/WHATSAPP-FLOW.md):
+// Batas teks yang sama dengan validasi skema poster lama (docs/WHATSAPP-FLOW.md):
 // 240 deskripsi poin / 140 subheadline / 60 judul / 40 tombol ajakan.
 const LIMIT = {
   badge: 60,
@@ -36,6 +37,8 @@ const EMPTY_POSTER: PosterText = { badge: '', headline: '', subheadline: '', cta
 interface PosterEditorProps {
   /** id order di penyimpanan lokal. */
   orderId: string;
+  /** Draft yang sedang diedit; null bila order belum punya draft. */
+  draftId?: string | null;
   /** Konten poster terakhir (draft terakhir); null bila belum pernah diedit. */
   content: StoreDraft | null;
   /** Brief asli customer dipakai sebagai dasar brand bila konten belum ada. */
@@ -145,7 +148,7 @@ function TextInput({
   );
 }
 
-export default function PosterEditor({ orderId, content, brief, contactName }: PosterEditorProps) {
+export default function PosterEditor({ orderId, draftId, content, brief, contactName }: PosterEditorProps) {
   const toast = useToast();
   const [draft, setDraft] = useState<StoreDraft>(() => initialContent(content, brief, contactName));
   const [error, setError] = useState<string | null>(null);
@@ -225,7 +228,7 @@ export default function PosterEditor({ orderId, content, brief, contactName }: P
     setError(null);
     setSaved(null);
 
-    const updated = savePoster(orderId, draft);
+    const updated = savePoster(orderId, draft, draftId);
     if (!updated) {
       const message = 'Order tidak ditemukan di penyimpanan lokal.';
       setError(message);
@@ -255,9 +258,10 @@ export default function PosterEditor({ orderId, content, brief, contactName }: P
       </div>
 
       <p className="border-b border-rule px-3 py-2 text-[11px] leading-relaxed text-ink-soft">
-        Semua kolom disusun manual — tidak ada generator otomatis. Simpan menambahkan konten ke
-        order dengan <code className="font-mono text-ink">engine: manual</code> di penyimpanan lokal
-        dan tercatat di riwayat log order.
+        Semua kolom disusun manual — tidak ada generator otomatis. Simpan memperbarui draft yang
+        sedang dipilih (atau membuat draft pertama) dengan{' '}
+        <code className="font-mono text-ink">engine: manual</code> di penyimpanan lokal dan
+        tercatat di riwayat log order.
       </p>
 
       {/* Kepala poster: badge, headline, subheadline, tombol ajakan. */}
