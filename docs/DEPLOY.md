@@ -55,6 +55,6 @@ Tidak ada variabel lain. `BACKEND_ORIGIN`, `NEXT_PUBLIC_API_URL`, dan
   memang demo tanpa backend.
 - **Gate admin tingkat demo.** Password dibandingkan di client
   (`NEXT_PUBLIC_ADMIN_PASSWORD` ikut bundle) dan cookie `admin_session`
-  diperiksa keberadaannya saja oleh middleware. **Bukan keamanan produksi.**
+  diperiksa keberadaannya saja oleh proxy (`src/proxy.ts`). **Bukan keamanan produksi.**
 - **Data hilang bila cache browser dibersihkan** atau mode incognito ditutup.
   Itu perilaku normal localStorage.

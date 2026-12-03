@@ -22,9 +22,9 @@ per perangkat. Dokumen ini kontrak yang berlaku; bagian API/backend di
    `frontend/src/lib/api.ts` dihapus parent setelah semua import-nya lenyap.
 4. **Admin lokal**: login membandingkan password dengan env
    `NEXT_PUBLIC_ADMIN_PASSWORD` (default `admin123`), lalu set cookie
-   `admin_session` via `document.cookie` (max-age 7 hari). Middleware hanya
-   memeriksa keberadaan cookie. Ini gate tingkat demo — password ikut bundle
-   client; catat jujur di README.
+   `admin_session` via `document.cookie` (max-age 7 hari). Proxy (`src/proxy.ts`,
+   pengganti `middleware.ts` di Next.js 16) hanya memeriksa keberadaan cookie. Ini
+   gate tingkat demo — password ikut bundle client; catat jujur di README.
 5. **Konten poster**: editor admin menyimpan ke `order.drafts` (`engine: 'manual'`)
    lewat store. Skema konten tetap REDESIGN §4 (`brand/theme/poster/points[3]`).
    Brief asli customer disimpan di `order.brief`.
@@ -60,7 +60,7 @@ ensureDemoOrder(): void               // seed UK-ORD-8812 lengkap (draft+logs)
 | Agent | Milik eksklusif |
 |---|---|
 | UI-SHOP | `frontend/src/lib/**` (kecuali orders-store.ts), `frontend/src/app/**` non-admin, `frontend/src/components/shop/**`, `frontend/next.config.ts` |
-| UI-ADMIN | `frontend/middleware.ts`, `frontend/src/app/admin/**`, `frontend/src/components/admin/**` |
+| UI-ADMIN | `frontend/src/proxy.ts`, `frontend/src/app/admin/**`, `frontend/src/components/admin/**` |
 | DOCS-TEST | `README.md`, `docs/**` (kecuali FRONTEND-ONLY.md), `frontend/tests/**`, `.gitignore` |
 | parent | `frontend/src/lib/orders-store.ts`, hapus `backend/` + `render.yaml` + `lib/api.ts`, commit & push, verifikasi akhir |
 

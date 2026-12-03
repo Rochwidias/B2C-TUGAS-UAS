@@ -48,8 +48,8 @@ export function draftPoints(draft: Draft): PosterPoint[] {
 /**
  * Pratinjau poster: merender isi draft apa adanya — badge, headline,
  * subheadline, tombol ajakan, dan tepat tiga poin — pada lembar ber-rasio ± 4:5,
- * sesuai produk yang dikirim. Warna dan teks berasal dari respons server,
- * bukan mockup.
+ * sesuai produk yang dikirim. Warna dan teks berasal dari konten poster yang
+ * tersimpan di order, bukan mockup.
  */
 export function DraftPreview({ draft }: { draft: Draft }) {
   const poster = draftPoster(draft);
