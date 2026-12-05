@@ -1,5 +1,12 @@
 # Dependencies
 node_modules/
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
 __pycache__/
 *.pyc
 .venv/
@@ -8,16 +15,33 @@ venv/
 # Environment & secrets
 .env
 .env.local
+.env*
+!.env.example
 
 # Build output
 .next/
 out/
 dist/
 build/
+*.tsbuildinfo
+
+# Testing
+/coverage
+.pytest_cache/
 
 # Logs & OS
 *.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
 .DS_Store
 Thumbs.db
 # File lock/temp Office (Word/Excel)
 ~$*
+
+# Vercel
+.vercel
+
+# Next.js generated types
+next-env.d.ts

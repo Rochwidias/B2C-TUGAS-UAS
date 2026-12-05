@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Verifikasi suite uji Aether Creative dalam satu perintah — FRONTEND-ONLY.
 #
-#   cd frontend && bash tests/verify.sh
+#   bash tests/verify.sh
 #
 # Mengapa hanya test_e2e.py + test_features.py?
 #   test_api.py dan test_security.py DIHAPUS: subjeknya endpoint backend
@@ -27,7 +27,7 @@
 set -u
 
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-FRONTEND_DIR="$(cd "$TESTS_DIR/.." && pwd)"
+APP_DIR="$(cd "$TESTS_DIR/.." && pwd)"
 PORT="${PORT:-3720}"
 PW_PY="${PW_PY:-python3}"
 BASE_URL="${BASE_URL:-http://localhost:$PORT}"
@@ -75,7 +75,7 @@ wait_ready() {
   return 1
 }
 
-cd "$FRONTEND_DIR" || exit 1
+cd "$APP_DIR" || exit 1
 mkdir -p "$SHOTS"
 
 echo "== Menyalakan server Next di :$PORT =="

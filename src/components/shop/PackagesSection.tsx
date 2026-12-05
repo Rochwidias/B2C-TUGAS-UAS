@@ -8,7 +8,7 @@ import { PACKAGES } from '@/lib/packages';
 /**
  * Section harga: dua kartu paket statis dari PACKAGES (docs/FRONTEND-ONLY.md).
  * Harga, kuota, estimasi waktu, dan garansi didefinisikan satu tempat di
- * frontend/src/lib/packages.ts — tidak ada fetch, tidak ada state loading/error.
+ * src/lib/packages.ts — tidak ada fetch, tidak ada state loading/error.
  *
  * ETA + garansi sengaja diletakkan di atas tombol ajakan: titik keraguan
  * customer adalah "cemas bayar tanpa hasil jelas".

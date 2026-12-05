@@ -6,7 +6,7 @@ halaman lacak + detail, persistensi brief di localStorage, skema store
 
 Server Next lokal SAJA (tanpa fixture backend):
 
-    cd frontend && PORT=3720 npx next dev -p 3720
+    PORT=3720 npx next dev -p 3720
     BASE_URL=http://localhost:3720 pytest tests/test_features.py
 """
 import json

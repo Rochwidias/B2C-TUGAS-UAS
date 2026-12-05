@@ -1,23 +1,25 @@
-# Deploy Aether Creative: Vercel (frontend-only)
+# Deploy Aether Creative (frontend-only)
 
 Aplikasi ini **frontend-only** (kontrak [`FRONTEND-ONLY.md`](FRONTEND-ONLY.md)):
-tidak ada backend, tidak ada database, tidak ada `render.yaml`. Deploy cukup
-**satu proyek di Vercel**. Data pesanan hidup di localStorage browser
-per-perangkat, jadi tidak ada konfigurasi server atau disk tambahan.
+tidak ada backend, tidak ada database, tidak ada `render.yaml`. Seluruh source
+Next.js ada di **root repo** (tidak ada lagi folder `frontend/`), jadi build
+tool apa pun — Vercel, Cloudflare, Netlify — cukup menunjuk root `/`. Data
+pesanan hidup di localStorage browser per-perangkat, jadi tidak ada konfigurasi
+server atau disk tambahan.
 
 ```
-Browser  ->  https://<proj>.vercel.app        (Next.js, root directory frontend)
+Browser  ->  https://<proj>.vercel.app        (Next.js, root directory /)
              semua halaman + data di localStorage browser masing-masing
 ```
 
-## Langkah deploy
+## Langkah deploy (Vercel)
 
 1. Push repo ini ke GitHub (tanpa folder `backend/` — sudah dihapus).
 2. Buka dashboard Vercel -> **Add New...** -> **Project** -> **Import** repo
    `B2C-TUGAS-UAS`.
-3. **Root Directory: `frontend`** (penting — repo juga berisi `docs/` dan
-   artefak Milestone 1). Framework preset terdeteksi otomatis **Next.js**;
-   build command dan output default cukup.
+3. **Root Directory: `/` (default)** — `package.json` ada di root, jadi
+   framework preset terdeteksi otomatis **Next.js**; build command dan output
+   default cukup.
 4. Tambahkan **Environment Variables** (Project → Settings → Environment
    Variables, atau di langkah import):
 
@@ -32,6 +34,21 @@ Browser  ->  https://<proj>.vercel.app        (Next.js, root directory frontend)
 
 Tidak ada variabel lain. `BACKEND_ORIGIN`, `NEXT_PUBLIC_API_URL`, dan
 `render.yaml` **sudah tidak dipakai** — backend dihapus total 2026-11-25.
+
+## Cloudflare
+
+Source sudah di root repo, jadi `package.json` langsung terdeteksi (tidak perlu
+set Root Directory seperti saat masih ada `frontend/`). Tapi aplikasi ini
+memakai SSR — `src/proxy.ts` (gate admin) dan route dinamis — sehingga perlu
+adapter:
+
+- **Workers (SSR):** butuh `@opennextjs/cloudflare` + `wrangler.jsonc`
+  (`main: .opennext/worker.js`, flag `nodejs_compat`), lalu build/deploy lewat
+  `opennextjs-cloudflare`. Konfigurasi ini **belum ada** di repo.
+- **Pages (static):** hanya bisa bila aplikasi diubah ke `output: 'export'`;
+  mode export tidak mendukung `proxy.ts`, jadi gate admin harus diganti dulu.
+
+Build settings: **root `/`**, build command `npm run build`.
 
 ## Verifikasi setelah deploy
 

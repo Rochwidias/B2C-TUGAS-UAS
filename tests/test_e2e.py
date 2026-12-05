@@ -4,7 +4,7 @@ Kontrak: docs/FRONTEND-ONLY.md. Backend dan database sudah dihapus; semua
 data pesanan ada di localStorage['aether-orders'] via orders-store.ts, jadi
 suite ini menjalankan server Next.js lokal SAJA (tanpa fixture backend):
 
-    cd frontend && PORT=3720 npx next dev -p 3720
+    PORT=3720 npx next dev -p 3720
     BASE_URL=http://localhost:3720 pytest tests/test_e2e.py
 
 Skenario minimum:
