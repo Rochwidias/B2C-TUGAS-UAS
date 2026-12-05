@@ -8,7 +8,21 @@ import type { ContactInfo } from './types';
 
 /** Nomor WhatsApp resmi studio: env publik, dengan nilai contoh bila kosong. */
 export const WHATSAPP_NUMBER =
-  process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? '6281234567890';
+  whatsappDigits(process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? '6281234567890') ||
+  '6281234567890';
+
+/**
+ * Nomor Indonesia -> digit wa.me. Menerima 0812..., 62812..., +62 812...,
+ * atau 812... dan selalu mengembalikan bentuk 62812... . Nomor asing yang
+ * sudah berawalan kode negara dibiarkan apa adanya.
+ */
+export function whatsappDigits(value: string | null | undefined): string {
+  const digits = (value ?? '').replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('0')) return `62${digits.slice(1)}`;
+  if (digits.startsWith('8')) return `62${digits}`;
+  return digits;
+}
 
 /** Kontak WhatsApp resmi — konstanta statis, sama bentuknya dengan respons lama. */
 export const CONTACT: ContactInfo = {

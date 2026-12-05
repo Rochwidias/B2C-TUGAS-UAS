@@ -1,5 +1,11 @@
 # DESIGN.md — CraftAI Studio
 
+> **Catatan (aplikasi UAS).** Palet dan identitas "print workshop" di dokumen ini
+> adalah arah **CraftAI Studio (Milestone 1)**. Aplikasi **Aether Creative** yang
+> berjalan sekarang memakai palet `docs/REDESIGN.md` §8 (violet `#7C3AED` di atas
+> kertas `#F6F5FB`, lihat `frontend/src/app/globals.css`). Dari dokumen ini yang
+> masih dipakai adalah **tipografi** Archivo / Instrument Serif / JetBrains Mono.
+
 Dokumen ini adalah **arah desain** (identity, mood, dials) yang dipakai `antislop` sebagai filter.
 Untuk token turunan hasil generate, lihat `MASTER.md`. Bila keduanya berbeda soal warna dan
 tipografi, **dokumen ini yang menang**: MASTER.md digenerate otomatis dan carry-over palet ungu

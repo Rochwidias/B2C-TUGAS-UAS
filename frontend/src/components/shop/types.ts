@@ -196,6 +196,11 @@ export function statusLabel(status: string): string {
   return STATUS_LABELS[status] ?? status;
 }
 
+/** Pembayaran lunas punya dua ejaan: store menulis 'lunas', bentuk API lama 'paid'. */
+export function isPaidPayment(paymentStatus: string | null | undefined): boolean {
+  return paymentStatus === 'lunas' || paymentStatus === 'paid';
+}
+
 export function formatRupiah(value: number): string {
   return `Rp ${value.toLocaleString('id-ID')}`;
 }

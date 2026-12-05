@@ -35,8 +35,8 @@ const nextConfig: NextConfig = {
         headers: securityHeaders,
       },
       {
-        // Back-office & API tidak boleh di-cache bersama.
-        source: "/:path(admin|api)/:path*",
+        // Back-office tidak boleh di-cache bersama.
+        source: "/admin/:path*",
         headers: [{ key: "Cache-Control", value: "no-store, max-age=0" }],
       },
       {

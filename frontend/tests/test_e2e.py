@@ -14,6 +14,7 @@ Skenario minimum:
   (d) /admin/login password admin123 -> masuk kanban, pesanan demo tampil;
   (e) ubah status pesanan dari kanban -> kartu pindah kolom.
 """
+import json
 import os
 import re
 import tempfile
@@ -157,6 +158,20 @@ def test_02_customizer_membuat_pesanan_uk_ord(page):
     match = re.search(r"UK-ORD-\d{4}", text)
     assert match, f"nomor pesanan tidak berpola UK-ORD-XXXX: {text[:200]}"
     STATE["order_number"] = match.group(0)
+
+    # Store lokal: nomor WhatsApp dinormalkan ke 62..., dan brief awal langsung
+    # menempati satu slot kuota (belum berisi konten editor).
+    raw = page.evaluate("() => localStorage.getItem('aether-orders')")
+    orders = json.loads(raw or "[]")
+    stored = next((o for o in orders if o.get("order_number") == match.group(0)), None)
+    assert stored is not None, "order baru tidak masuk localStorage"
+    assert stored["contact_whatsapp"] == "628111222333", (
+        f"WhatsApp tidak dinormalkan: {stored['contact_whatsapp']!r}"
+    )
+    assert len(stored["drafts"]) == 1, f"brief awal tidak jadi slot: {stored['drafts']}"
+    assert stored["drafts"][0].get("ai_generated_content") is None, (
+        "slot brief awal sudah berisi konten padahal editor belum bekerja"
+    )
 
     wa_links = page.locator("[data-testid='order-created'] a[href*='wa.me']")
     assert wa_links.count() > 0, "tidak ada link wa.me di konfirmasi pesanan"

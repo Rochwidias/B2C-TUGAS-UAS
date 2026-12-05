@@ -115,8 +115,9 @@ function nextOrderNumber(orders: StoredOrder[]): string {
     const candidate = `UK-ORD-${Math.floor(1000 + Math.random() * 9000)}`;
     if (!taken.has(candidate)) return candidate;
   }
-  // Praktis mustahil (9999 kombinasi), tetap jujur kalau terjadi.
-  return `UK-ORD-${Date.now() % 10000}`;
+  // Praktis mustahil (9999 kombinasi), tetap jujur kalau terjadi. Selalu 4 digit
+  // supaya ORDER_NUMBER_PATTERN di halaman lacak tetap menerima nomornya.
+  return `UK-ORD-${String(Date.now() % 10000).padStart(4, '0')}`;
 }
 
 export interface CreateOrderInput {
@@ -133,8 +134,9 @@ export interface CreateOrderInput {
 export function createOrder(input: CreateOrderInput): StoredOrder {
   const orders = listOrders();
   const timestamp = nowIso();
+  const id = `aether-${Date.now()}`;
   const created: StoredOrder = {
-    id: `aether-${Date.now()}`,
+    id,
     order_number: nextOrderNumber(orders),
     template_id: input.templateId,
     status: 'draft',
@@ -153,14 +155,21 @@ export function createOrder(input: CreateOrderInput): StoredOrder {
     logs: [
       {
         id: newId('log'),
-        order_id: '',
+        order_id: id,
         status_from: null,
         status_to: 'draft',
         developer_note: 'Pesanan dibuat dari halaman customizer.',
         timestamp,
       },
     ],
-    drafts: [],
+    drafts: [
+      {
+        id: newId('draft'),
+        template_id: input.templateId,
+        input_prompt_data: input.brief,
+        generated_at: timestamp,
+      },
+    ],
     created_at: timestamp,
     updated_at: timestamp,
   };
@@ -212,7 +221,14 @@ export function setStatus(id: string, to: OrderStatus, note?: string | null): St
   return mutateOrder(id, (order) => {
     const cleanNote = (note ?? '').trim() || null;
     if (order.status === to && !cleanNote) return order;
-    return appendLog(order, order.status, to, cleanNote);
+    const logged = appendLog(order, order.status, to, cleanNote);
+    // Status produksi dan status pembayaran tidak boleh bercerita beda:
+    // masuk tahap 'paid' berarti pembayaran diterima, kembali ke 'draft'
+    // berarti order kembali ke backlog belum dibayar. Tahap sesudah paid
+    // tidak mengubah status pembayaran.
+    const payment_status =
+      to === 'paid' ? 'lunas' : to === 'draft' ? 'belum_dibayar' : logged.payment_status;
+    return { ...logged, payment_status };
   });
 }
 
@@ -238,7 +254,6 @@ export function addBriefPoster(id: string, brief: OrderBriefPayload): AddBriefRe
         id: newId('draft'),
         template_id: current.template_id,
         input_prompt_data: brief,
-        engine: 'manual',
         generated_at: nowIso(),
       },
       ...current.drafts,
@@ -253,17 +268,18 @@ export function addBriefPoster(id: string, brief: OrderBriefPayload): AddBriefRe
  * `draftId` = draft yang sedang diedit. Menyunting poster yang sama harus
  * memperbarui baris itu, bukan menambah baris baru: `remaining` dihitung dari
  * jumlah draft, jadi simpan berulang tanpa id akan menghabiskan kuota paket.
- * Draft hasil update dipindah ke depan karena UI mengambil drafts[0] sebagai
- * konten terbaru. Tanpa `draftId` (order belum punya draft) baris baru dibuat.
+ * Draft yang diperbarui dipindah ke depan karena `toResponse` dan halaman lacak
+ * membaca `drafts[0]` sebagai konten terbaru, sementara admin memilih draft
+ * lewat id. Tanpa `draftId` yang cocok (order lama belum punya draft) baris
+ * baru dibuat — slot itu memang dipakai untuk poster pertama.
  */
 export function savePoster(id: string, content: Draft, draftId?: string | null): StoredOrder | null {
   return mutateOrder(id, (order) => {
     const timestamp = nowIso();
     const existing = draftId ? order.drafts.find((draft) => draft.id === draftId) : null;
-    const logged = appendLog(order, order.status, order.status, '[POSTER] Konten poster disimpan editor.');
     if (!existing) {
       return {
-        ...logged,
+        ...appendLog(order, order.status, order.status, '[POSTER] Konten poster disimpan editor.'),
         drafts: [
           {
             id: newId('draft'),
@@ -276,14 +292,19 @@ export function savePoster(id: string, content: Draft, draftId?: string | null):
         ],
       };
     }
+    const fillingBrief = !existing.ai_generated_content;
     const updated: StoredDraft = {
       ...existing,
+      template_id: existing.template_id ?? order.template_id,
       ai_generated_content: content,
       engine: 'manual',
       generated_at: timestamp,
     };
+    const note = fillingBrief
+      ? '[POSTER] Konten poster disimpan editor dari brief customer.'
+      : '[POSTER] Konten poster diperbarui editor.';
     return {
-      ...logged,
+      ...appendLog(order, order.status, order.status, note),
       drafts: [updated, ...order.drafts.filter((draft) => draft.id !== existing.id)],
     };
   });
@@ -295,18 +316,28 @@ export interface DeliveryPatch {
   dev_note?: string | null;
 }
 
-/** Simpan serah terima (live URL, unduhan, catatan) + log. */
+/** Nilai kolom teks yang boleh dikosongkan: '' berarti hapus (null). */
+function mergeTextField(current: string | null, incoming: string | null | undefined): string | null {
+  if (incoming === undefined) return current;
+  const clean = (incoming ?? '').trim();
+  return clean ? clean : null;
+}
+
+/** Simpan serah terima (pratinjau, unduhan, catatan) + log. */
 export function setDelivery(id: string, patch: DeliveryPatch): StoredOrder | null {
   return mutateOrder(id, (order) => {
+    const live_website_url = mergeTextField(order.live_website_url, patch.live_website_url);
+    const download_zip_url = mergeTextField(order.download_zip_url, patch.download_zip_url);
+    const dev_note = mergeTextField(order.dev_note, patch.dev_note);
     const changed =
-      (patch.live_website_url !== undefined && patch.live_website_url !== order.live_website_url) ||
-      (patch.download_zip_url !== undefined && patch.download_zip_url !== order.download_zip_url) ||
-      (patch.dev_note !== undefined && patch.dev_note !== order.dev_note);
+      live_website_url !== order.live_website_url ||
+      download_zip_url !== order.download_zip_url ||
+      dev_note !== order.dev_note;
     const next: StoredOrder = {
       ...order,
-      live_website_url: patch.live_website_url ?? order.live_website_url,
-      download_zip_url: patch.download_zip_url ?? order.download_zip_url,
-      dev_note: patch.dev_note ?? order.dev_note,
+      live_website_url,
+      download_zip_url,
+      dev_note,
     };
     return changed ? appendLog(next, next.status, next.status, '[DELIVERY] Detail serah terima diperbarui.') : next;
   });

@@ -31,7 +31,9 @@ FRONTEND_DIR="$(cd "$TESTS_DIR/.." && pwd)"
 PORT="${PORT:-3720}"
 PW_PY="${PW_PY:-python3}"
 BASE_URL="${BASE_URL:-http://localhost:$PORT}"
+export BASE_URL
 SHOTS="${SHOT_DIR:-$(mktemp -d)/aether-shots}"
+export SHOT_DIR="$SHOTS"
 SERVER_LOG="$SHOTS/server.log"
 SERVER_PID=""
 FAILED=0

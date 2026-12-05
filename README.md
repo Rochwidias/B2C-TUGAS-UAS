@@ -65,7 +65,7 @@ B2C-TUGAS-UAS/
 ## Env frontend
 
 ```bash
-# frontend/.env.local
+# frontend/.env.local (salin dari frontend/.env.example)
 NEXT_PUBLIC_WHATSAPP_NUMBER=6281234567890   # nomor WA bisnis, tanpa '+' — WAJIB diganti di produksi
 NEXT_PUBLIC_ADMIN_PASSWORD=admin123         # password back-office (default admin123)
 NEXT_PUBLIC_SITE_URL=http://localhost:3000  # opsional: base URL untuk metadata/sitemap/robots
@@ -78,8 +78,9 @@ pesanan masuk ke nomor WhatsApp yang benar.
 
 ## Akun demo
 
-- **Pesanan demo**: nomor **UK-ORD-8812** — otomatis di-seed ke localStorage
-  saat penyimpanan masih kosong. Lacak di `/orders` (bisa langsung buka
+- **Pesanan demo**: nomor **UK-ORD-8812** — di-seed otomatis saat `/admin`
+  dibuka atau saat nomor demo dicari di `/orders`, selama penyimpanan masih
+  kosong. Lacak di `/orders` (bisa langsung buka
   `/orders?number=UK-ORD-8812`).
 - **Back-office**: `/admin/login`, password `admin123` (diganti lewat env
   `NEXT_PUBLIC_ADMIN_PASSWORD`). Setelah login, kanban menampilkan pesanan
@@ -97,13 +98,22 @@ pesanan masuk ke nomor WhatsApp yang benar.
 cd frontend && npx tsc --noEmit && npx eslint src && npm run build
 ```
 
-Suite uji (Python + Playwright, headless chromium; server Next dinyalakan
-sendiri oleh skrip):
+Suite uji (Python + Playwright, headless chromium). `verify.sh` menyalakan
+server Next sendiri (default port 3720) dan mematikannya lagi:
+
+```bash
+cd frontend && bash tests/verify.sh
+# interpreter dengan pytest + playwright:
+PW_PY=/path/ke/venv/bin/python bash tests/verify.sh
+# port lain (BASE_URL ikut menyesuaikan):
+PORT=3722 bash tests/verify.sh
+```
+
+Menjalankan pytest langsung juga bisa, tapi server Next harus sudah hidup di
+`BASE_URL` (default `http://localhost:3720`):
 
 ```bash
 pytest frontend/tests/test_e2e.py frontend/tests/test_features.py
-# atau sekali jalan dengan server otomatis:
-cd frontend && bash tests/verify.sh
 ```
 
 ## Struktur

@@ -37,9 +37,9 @@ const EMPTY_POSTER: PosterText = { badge: '', headline: '', subheadline: '', cta
 interface PosterEditorProps {
   /** id order di penyimpanan lokal. */
   orderId: string;
-  /** Draft yang sedang diedit; null bila order belum punya draft. */
+  /** Draft yang sedang dipilih halaman induk; null bila order belum punya draft. */
   draftId?: string | null;
-  /** Konten poster terakhir (draft terakhir); null bila belum pernah diedit. */
+  /** Konten poster draft terpilih; null bila brief belum diisi editor. */
   content: StoreDraft | null;
   /** Brief asli customer dipakai sebagai dasar brand bila konten belum ada. */
   brief: DraftBrief | null;
@@ -228,7 +228,7 @@ export default function PosterEditor({ orderId, draftId, content, brief, contact
     setError(null);
     setSaved(null);
 
-    const updated = savePoster(orderId, draft, draftId);
+    const updated = savePoster(orderId, draft, draftId ?? null);
     if (!updated) {
       const message = 'Order tidak ditemukan di penyimpanan lokal.';
       setError(message);

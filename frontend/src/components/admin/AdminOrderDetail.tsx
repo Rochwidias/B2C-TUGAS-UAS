@@ -26,6 +26,7 @@ import {
   type StoredOrder,
 } from '@/lib/orders-store';
 import { paymentLabelOf, toAdminOrder } from './local-orders';
+import { whatsappDigits } from '@/components/shop/whatsapp';
 import {
   COLUMN_META,
   columnOfStatus,
@@ -201,6 +202,9 @@ export default function AdminOrderDetail({ orderId }: { orderId: string }) {
   // Brief asli customer selalu dari order.brief (bukan dari draft).
   const brief = order.brief ?? null;
   const content = selected?.ai_generated_content ?? null;
+  // Editor memakai brief milik draft yang dipilih (brief tambahan bisa beda
+  // brand dari brief awal); brief order hanya fallback.
+  const editorBrief = selected?.input_prompt_data ?? brief;
 
   // Sisa kuota dihitung dari kuota paket dikurangi draft yang sudah dibuat.
   const remaining = remainingOf(order);
@@ -211,7 +215,7 @@ export default function AdminOrderDetail({ orderId }: { orderId: string }) {
 
   // Tautan Chat ke Customer: wa.me ke contact_whatsapp order dengan pesan
   // pembuka berisi nomor order. Tanpa nomor, tombol tidak dirender.
-  const digits = (order.contact_whatsapp ?? '').replace(/[^0-9]/g, '');
+  const digits = whatsappDigits(order.contact_whatsapp);
   const customerGreeting = `Halo ${order.contact_name || 'kak'}, saya dari Aether Creative ingin menanyakan pesanan ${order.order_number}.`;
 
   return (
@@ -339,7 +343,7 @@ export default function AdminOrderDetail({ orderId }: { orderId: string }) {
               </a>
             ) : null}
             <span className="font-mono text-[10px] tracking-[0.14em] text-ink-soft uppercase">
-              Live
+              Pratinjau
             </span>
             {order.live_website_url ? (
               <a
@@ -360,7 +364,7 @@ export default function AdminOrderDetail({ orderId }: { orderId: string }) {
                 rel="noreferrer"
                 className="flex min-h-11 items-center border border-rule px-2.5 text-[11px] font-medium text-ink transition hover:border-ink"
               >
-                ZIP ↓
+                Unduh ↓
               </a>
             ) : null}
           </div>
@@ -397,7 +401,7 @@ export default function AdminOrderDetail({ orderId }: { orderId: string }) {
             orderId={orderId}
             draftId={selected?.id ?? null}
             content={content}
-            brief={brief}
+            brief={editorBrief}
             contactName={order.contact_name}
           />
         </section>

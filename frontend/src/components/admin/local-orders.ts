@@ -6,6 +6,7 @@
 // statistik sepakat satu bentuk (docs/FRONTEND-ONLY.md).
 
 import { remainingOf, type StoredOrder } from '@/lib/orders-store';
+import { isPaidPayment } from '@/components/shop/types';
 import {
   ALL_STATUSES,
   columnOfStatus,
@@ -15,10 +16,7 @@ import {
   type KanbanColumns,
 } from './types';
 
-/** Lunas punya dua nama: store menulis 'lunas', bentuk lama 'paid'. */
-export function isPaidPayment(paymentStatus: string): boolean {
-  return paymentStatus === 'lunas' || paymentStatus === 'paid';
-}
+export { isPaidPayment };
 
 /** Label status pembayaran: 'lunas'/'paid' → Lunas, selainnya Belum dibayar. */
 export function paymentLabelOf(paymentStatus: string): string {

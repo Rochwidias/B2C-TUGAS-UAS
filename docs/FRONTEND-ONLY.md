@@ -22,9 +22,10 @@ per perangkat. Dokumen ini kontrak yang berlaku; bagian API/backend di
    `frontend/src/lib/api.ts` dihapus parent setelah semua import-nya lenyap.
 4. **Admin lokal**: login membandingkan password dengan env
    `NEXT_PUBLIC_ADMIN_PASSWORD` (default `admin123`), lalu set cookie
-   `admin_session` via `document.cookie` (max-age 7 hari). Proxy (`src/proxy.ts`,
-   pengganti `middleware.ts` di Next.js 16) hanya memeriksa keberadaan cookie. Ini
-   gate tingkat demo — password ikut bundle client; catat jujur di README.
+   `admin_session` via `document.cookie` (max-age 7 hari). Proxy
+   (`frontend/src/proxy.ts`, pengganti `middleware.ts` di Next 16) hanya
+   memeriksa keberadaan cookie. Ini gate tingkat demo — password ikut bundle
+   client; catat jujur di README.
 5. **Konten poster**: editor admin menyimpan ke `order.drafts` (`engine: 'manual'`)
    lewat store. Skema konten tetap REDESIGN §4 (`brand/theme/poster/points[3]`).
    Brief asli customer disimpan di `order.brief`.
@@ -44,16 +45,25 @@ listOrders(): StoredOrder[]
 getOrderById(id): StoredOrder | null
 getOrderByNumber(number): StoredOrder | null
 remainingOf(order): number            // max((quota ?? 1) - drafts.length, 0)
-createOrder(input): StoredOrder       // nomor UK-ORD-XXXX unik, status draft
+createOrder(input): StoredOrder       // nomor UK-ORD-XXXX unik, status draft,
+                                      // + slot brief pertama berisi brief customer
 mutateOrder(id, fn): StoredOrder | null   // persist + event + updated_at
-setStatus(id, to, note?): StoredOrder | null      // tulis order_logs
+setStatus(id, to, note?): StoredOrder | null      // tulis order_logs; sinkron
+                                                  // payment_status (paid=lunas,
+                                                  // draft=belum_dibayar)
 addRevisionNote(id, message): StoredOrder | null  // log '[REVISI] '
 addBriefPoster(id, brief): {ok:true; order} | {ok:false; reason:'not_found'|'quota'}
-savePoster(id, content: Draft): StoredOrder | null // draft engine 'manual' + log
-setDelivery(id, patch): StoredOrder | null
+savePoster(id, content, draftId?): StoredOrder | null // isi/perbarui SATU slot
+                                                  // (draftId) — tidak menambah kuota
+setDelivery(id, patch): StoredOrder | null   // '' menghapus URL/catatan (null)
 toResponse(order, templateName?): OrderResponse   // bentuk {order,draft,drafts,logs,remaining}
 ensureDemoOrder(): void               // seed UK-ORD-8812 lengkap (draft+logs)
 ```
+
+Satu baris `drafts` = satu **slot poster** dalam kuota paket. Brief awal dari
+checkout langsung menempati slot pertama; brief tambahan memakai `addBriefPoster`;
+editor mengisi slot itu lewat `savePoster`. Menyimpan ulang konten yang sama
+memperbarui slot yang dipilih, bukan membuat slot baru.
 
 ## Pembagian kerja (jangan tabrakan)
 

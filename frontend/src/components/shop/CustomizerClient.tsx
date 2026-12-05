@@ -15,7 +15,7 @@ import {
   packageSummary,
   whatsappStageHint,
 } from './types';
-import { contactChatUrl, useContact } from './whatsapp';
+import { contactChatUrl, useContact, whatsappDigits } from './whatsapp';
 import { getTemplateById } from '@/lib/catalog';
 import { PACKAGES } from '@/lib/packages';
 import { createOrder, setLastOrder } from '@/lib/orders-store';
@@ -306,7 +306,9 @@ export function CustomizerClient({ templateId }: { templateId: string }) {
       return;
     }
     const name = contact.name.trim();
-    const whatsapp = contact.whatsapp.trim();
+    // Nomor disimpan dalam bentuk wa.me (62812...), bukan 0812..., supaya
+    // tautan "Chat ke Customer" di back-office selalu valid.
+    const whatsapp = whatsappDigits(contact.whatsapp);
     const email = contact.email.trim();
     if (!name || !whatsapp) {
       setOrder({
@@ -314,6 +316,14 @@ export function CustomizerClient({ templateId }: { templateId: string }) {
         message: 'Lengkapi nama dan nomor WhatsApp sebelum mengirim pesanan.',
       });
       toast.error('Data kontak belum lengkap', 'Nama dan WhatsApp wajib diisi.');
+      return;
+    }
+    if (!/^62\d{8,13}$/.test(whatsapp)) {
+      setOrder({
+        phase: 'error',
+        message: 'Nomor WhatsApp tidak valid. Gunakan format Indonesia, contoh 0812xxxxxxx.',
+      });
+      toast.error('Nomor WhatsApp tidak valid', 'Contoh: 0812xxxxxxx atau 62812xxxxxxx.');
       return;
     }
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {

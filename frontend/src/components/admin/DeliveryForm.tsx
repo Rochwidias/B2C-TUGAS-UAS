@@ -38,14 +38,6 @@ export default function DeliveryForm({ order }: { order: AdminOrder }) {
       setError('URL harus diawali http:// atau https://.');
       return;
     }
-    if (!liveUrl.trim()) {
-      setError('Live URL wajib diisi. Customer tidak bisa membuka hasil tanpa alamat ini.');
-      return;
-    }
-    if (!zipUrl.trim()) {
-      setError('Source code (zip URL) wajib diisi.');
-      return;
-    }
     if (!note.trim()) {
       setError('Catatan delivery wajib diisi agar riwayat order punya keterangan.');
       return;
@@ -64,7 +56,7 @@ export default function DeliveryForm({ order }: { order: AdminOrder }) {
       return;
     }
 
-    const detail = 'Customer sekarang bisa mengakses live URL dan source code.';
+    const detail = 'Tautan yang tersedia langsung aktif setelah status order Selesai.';
     setSaved(detail);
     toast.success('Delivery tersimpan', detail);
     // Event RECENT_EVENT dari store memicu pembaruan halaman induk.
@@ -85,8 +77,8 @@ export default function DeliveryForm({ order }: { order: AdminOrder }) {
       </div>
 
       <p className="border-b border-rule px-3 py-2 text-[11px] leading-relaxed text-ink-soft">
-        Isi setelah poster di-deploy. Ketiga kolom wajib diisi supaya riwayat serah terima lengkap,
-        dan customer hanya melihat tombol unduh setelah status{' '}
+        Isi setelah poster selesai. Kedua tautan opsional — poster boleh diserahkan lewat WhatsApp.
+        Catatan delivery wajib diisi, dan customer hanya melihat tombol unduh setelah status{' '}
         <span className="font-semibold text-ink">Completed</span>.
       </p>
 
@@ -96,7 +88,7 @@ export default function DeliveryForm({ order }: { order: AdminOrder }) {
             htmlFor="live-url"
             className="mb-1 block font-mono text-[10px] tracking-wide text-ink-soft uppercase"
           >
-            Live URL
+            Link pratinjau poster (opsional)
           </label>
           <input
             id="live-url"
@@ -107,7 +99,7 @@ export default function DeliveryForm({ order }: { order: AdminOrder }) {
               setLiveUrl(event.target.value);
               setSaved(null);
             }}
-            placeholder="https://poster-aether.my.id/UK-ORD-8812"
+            placeholder="https://drive.google.com/... (pratinjau poster)"
             aria-invalid={!validLive}
             aria-describedby={!validLive ? 'live-url-error' : undefined}
             className={fieldClass(validLive)}
@@ -124,7 +116,7 @@ export default function DeliveryForm({ order }: { order: AdminOrder }) {
             htmlFor="zip-url"
             className="mb-1 block font-mono text-[10px] tracking-wide text-ink-soft uppercase"
           >
-            Source code (zip URL)
+            Link unduhan poster (opsional)
           </label>
           <input
             id="zip-url"
@@ -135,7 +127,7 @@ export default function DeliveryForm({ order }: { order: AdminOrder }) {
               setZipUrl(event.target.value);
               setSaved(null);
             }}
-            placeholder="https://cdn.aethercreative.my.id/export/UK-ORD-8812.zip"
+            placeholder="https://drive.google.com/... (unduhan poster)"
             aria-invalid={!validZip}
             aria-describedby={!validZip ? 'zip-url-error' : undefined}
             className={fieldClass(validZip)}
@@ -172,7 +164,7 @@ export default function DeliveryForm({ order }: { order: AdminOrder }) {
             }}
             rows={3}
             maxLength={2000}
-            placeholder="Contoh: deploy selesai, domain custom sudah terpasang."
+            placeholder="Contoh: poster final sudah dikirim via WhatsApp."
             className="w-full resize-y border border-rule bg-paper px-2.5 py-2 text-[12.5px] leading-relaxed text-ink placeholder:text-ink-soft/80 transition focus:border-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           />
         </div>

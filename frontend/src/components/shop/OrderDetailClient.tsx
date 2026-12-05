@@ -19,6 +19,7 @@ import {
   type OrderBriefPayload,
   type ThemeColorKey,
   formatRupiah,
+  isPaidPayment,
   packageEta,
   packageGuarantee,
   statusLabel,
@@ -238,7 +239,6 @@ function OrderDetailInner() {
   const previewContent: Draft | null = draftRows.find((row) => row.content)?.content ?? null;
   const canOpenLive = Boolean(completed && order.live_website_url);
   const canDownload = Boolean(completed && order.download_zip_url);
-  const canExport = Boolean(completed && previewContent);
   const elapsed = elapsedLabel(order.created_at, order.updated_at);
   const templateName = templateNameOf(order);
   const pkg = packageForOrder(PACKAGES, order);
@@ -263,7 +263,7 @@ function OrderDetailInner() {
               <p className="mt-3 font-mono text-[11px] leading-relaxed text-ink-soft">
                 {templateName ? `Contoh ${templateName} / ` : ''}
                 Paket {order.package_name} / {formatRupiah(order.total_price)} / pembayaran{' '}
-                {order.payment_status === 'paid' ? 'lunas' : 'belum lunas'}
+                {isPaidPayment(order.payment_status) ? 'lunas' : 'belum lunas'}
                 {quota !== null ? ` / kuota ${quota} poster` : ''}
               </p>
             </div>
@@ -441,7 +441,7 @@ function OrderDetailInner() {
                       : 'cursor-not-allowed border-rule bg-paper text-ink-soft',
                   ].join(' ')}
                 >
-                  <span>Buka poster live</span>
+                  <span>Buka pratinjau poster</span>
                   <span className="font-mono text-[10px]">{canOpenLive ? 'buka' : 'terkunci'}</span>
                 </a>
                 <a
@@ -454,34 +454,15 @@ function OrderDetailInner() {
                       : 'cursor-not-allowed border-rule bg-paper text-ink-soft',
                   ].join(' ')}
                 >
-                  <span>Unduh berkas poster</span>
-                  <span className="font-mono text-[10px]">{canDownload ? 'zip' : 'terkunci'}</span>
-                </a>
-                <a
-                  href={
-                    // Frontend-only: tidak ada endpoint export. Link tetap
-                    // dirender tapi tidak mengarah ke berkas nyata.
-                    undefined
-                  }
-                  aria-disabled={!canExport}
-                  download
-                  className={[
-                    'flex min-h-12 items-center justify-between gap-3 border px-4 text-[13px] font-semibold',
-                    canExport
-                      ? 'border-rule bg-surface hover:-translate-y-0.5 hover:border-ink hover:shadow-[4px_4px_0_0_var(--ink)]'
-                      : 'cursor-not-allowed border-rule bg-paper text-ink-soft',
-                  ].join(' ')}
-                >
-                  <span>Export poster (HTML)</span>
-                  <span className="font-mono text-[10px]">{canExport ? 'html' : 'terkunci'}</span>
+                  <span>Unduh poster</span>
+                  <span className="font-mono text-[10px]">{canDownload ? 'buka' : 'terkunci'}</span>
                 </a>
               </div>
             </div>
 
             {!completed && (
               <p className="mt-5 border-t border-rule pt-3 font-mono text-[10px] leading-relaxed text-ink-soft">
-                Buka poster live, unduhan berkas, dan export terbuka setelah status pesanan menjadi
-                Selesai.
+                Pratinjau dan unduhan poster terbuka setelah status pesanan menjadi Selesai.
               </p>
             )}
           </section>

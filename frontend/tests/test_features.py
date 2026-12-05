@@ -118,6 +118,11 @@ def test_04_detail_order_dan_tombol_salin(browser):
         pg.wait_for_timeout(1200)
         body = pg.evaluate("() => document.body.innerText")
         assert DEMO_NUMBER in body.upper(), f"detail order tanpa nomor: {body[:140]}"
+        # Order demo berstatus lunas; status pembayaran harus terbaca dari
+        # store ('lunas'), bukan hanya bentuk lama ('paid').
+        assert "pembayaran lunas" in body.lower(), f"status pembayaran salah: {body[:200]}"
+        # Tombol export HTML yang dulu mati sudah dihapus dari halaman.
+        assert "export poster" not in body.lower(), "tombol export mati masih tampil"
 
         copy_btn = pg.locator("button:has-text('Salin')")
         assert copy_btn.count() > 0, "tombol salin tidak ada di detail order"
@@ -274,5 +279,132 @@ def test_11_responsif_tanpa_overflow(browser, width):
                 "() => document.documentElement.scrollWidth - window.innerWidth"
             )
             assert over <= 1, f"{width}px {path} overflow {over}px"
+    finally:
+        context.close()
+
+
+def test_12_status_paid_sinkron_dan_editor_tidak_menambah_kuota(browser):
+    """Status 'paid' menandai lunas; menyimpan ulang poster tidak menambah draft."""
+    context = browser.new_context(viewport={"width": 1440, "height": 900})
+    try:
+        pg = context.new_page()
+        pg.set_default_timeout(45000)
+
+        # Seed demo, lalu kembalikan ke backlog belum dibayar sebagai titik awal.
+        pg.goto(f"{BASE}/orders?number={DEMO_NUMBER}", wait_until="domcontentloaded")
+        pg.wait_for_selector("[data-testid='track-result']", state="visible")
+        demo_id = pg.evaluate(
+            """() => {
+                const orders = JSON.parse(localStorage.getItem('aether-orders') || '[]');
+                const demo = orders.find((o) => o.order_number === 'UK-ORD-8812');
+                demo.status = 'draft';
+                demo.payment_status = 'belum_dibayar';
+                localStorage.setItem('aether-orders', JSON.stringify(orders));
+                return demo.id;
+            }"""
+        )
+        assert demo_id, "order demo tidak ditemukan di localStorage"
+
+        # Login admin lalu pindahkan status ke Paid.
+        pg.goto(f"{BASE}/admin/login", wait_until="domcontentloaded")
+        pg.fill("input[type='password']", "admin123")
+        pg.locator("form button[type='submit']").first.click()
+        pg.wait_for_url(re.compile(r"/admin/?$"), timeout=45000)
+        pg.wait_for_selector("h2:text-is('Backlog')", state="visible")
+
+        card = pg.locator(f"text={DEMO_NUMBER}").first.locator(
+            "xpath=ancestor::*[.//select][1]"
+        )
+        card.locator("select").first.select_option(label="Backlog (Paid)")
+        card.locator("button[aria-label*='Pindahkan']").first.click()
+
+        def lunas():
+            return pg.evaluate(
+                """() => {
+                    const orders = JSON.parse(localStorage.getItem('aether-orders') || '[]');
+                    const demo = orders.find((o) => o.order_number === 'UK-ORD-8812');
+                    return Boolean(demo && demo.payment_status === 'lunas');
+                }"""
+            )
+
+        assert poll_until(lunas, timeout_s=15), "status paid tidak menandai pembayaran lunas"
+
+        # Simpan ulang poster: satu draft (slot) tetap satu, bukan bertambah.
+        pg.goto(f"{BASE}/admin/orders/{demo_id}", wait_until="domcontentloaded")
+        pg.wait_for_selector("#poster-headline", state="visible")
+        pg.fill("#poster-headline", "Kopi Senja Diskon 40%")
+        pg.locator("button:has-text('Simpan konten poster')").click()
+
+        def poster_saved():
+            return pg.evaluate(
+                """() => {
+                    const orders = JSON.parse(localStorage.getItem('aether-orders') || '[]');
+                    const demo = orders.find((o) => o.order_number === 'UK-ORD-8812');
+                    if (!demo || demo.drafts.length !== 1) return false;
+                    const content = demo.drafts[0].ai_generated_content;
+                    return Boolean(content && content.poster.headline === 'Kopi Senja Diskon 40%');
+                }"""
+            )
+
+        assert poll_until(poster_saved, timeout_s=15), (
+            "simpan ulang poster menambah draft atau konten tidak tersimpan"
+        )
+
+        # Halaman customer membaca payment_status dari store dan menampilkannya.
+        pg.goto(f"{BASE}/orders/{demo_id}", wait_until="domcontentloaded")
+        pg.wait_for_timeout(800)
+        body = pg.evaluate("() => document.body.innerText").lower()
+        assert "pembayaran lunas" in body, f"customer tidak melihat lunas: {body[:200]}"
+    finally:
+        context.close()
+
+
+def test_13_delivery_catatan_tanpa_tautan(browser):
+    """Delivery boleh hanya berisi catatan; tautan kosong tersimpan sebagai null."""
+    context = browser.new_context(viewport={"width": 1440, "height": 900})
+    try:
+        pg = context.new_page()
+        pg.set_default_timeout(45000)
+
+        pg.goto(f"{BASE}/orders?number={DEMO_NUMBER}", wait_until="domcontentloaded")
+        pg.wait_for_selector("[data-testid='track-result']", state="visible")
+        demo_id = pg.evaluate(
+            """() => {
+                const orders = JSON.parse(localStorage.getItem('aether-orders') || '[]');
+                const demo = orders.find((o) => o.order_number === 'UK-ORD-8812');
+                return demo ? demo.id : null;
+            }"""
+        )
+        assert demo_id, "order demo tidak ditemukan di localStorage"
+
+        pg.goto(f"{BASE}/admin/login", wait_until="domcontentloaded")
+        pg.fill("input[type='password']", "admin123")
+        pg.locator("form button[type='submit']").first.click()
+        pg.wait_for_url(re.compile(r"/admin/?$"), timeout=45000)
+
+        pg.goto(f"{BASE}/admin/orders/{demo_id}", wait_until="domcontentloaded")
+        pg.wait_for_selector("#delivery-note", state="visible")
+        note = "Poster final dikirim via WhatsApp (uji delivery)."
+        pg.fill("#delivery-note", note)
+        pg.locator("button:has-text('Simpan delivery')").click()
+
+        def delivered():
+            return pg.evaluate(
+                """(expected) => {
+                    const orders = JSON.parse(localStorage.getItem('aether-orders') || '[]');
+                    const demo = orders.find((o) => o.order_number === 'UK-ORD-8812');
+                    return Boolean(
+                        demo &&
+                        demo.dev_note === expected &&
+                        demo.live_website_url === null &&
+                        demo.download_zip_url === null
+                    );
+                }""",
+                note,
+            )
+
+        assert poll_until(delivered, timeout_s=15), (
+            "delivery catatan saja gagal disimpan atau tautan kosong tidak jadi null"
+        )
     finally:
         context.close()
