@@ -10,8 +10,9 @@ export function generateStaticParams(): { templateId: string }[] {
   return CATALOG_TEMPLATES.map((template) => ({ templateId: template.id }));
 }
 
-// Rute ini bergantung pada param request, tidak bisa masuk static shell.
-export const instant = false;
+// Rute ini bergantung pada param request, dirender saat diminta (dynamic).
+// `export const instant = false` dihapus bersama cacheComponents — PPR tidak
+// jalan di runtime Cloudflare Workers.
 
 // Judul/metadata mengikuti nama template dari katalog statis. Bila template
 // tidak ada, jatuh ke judul generik tanpa menggagalkan render.

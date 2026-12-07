@@ -13,8 +13,11 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
-  cacheComponents: true,
-  partialPrefetching: true,
+  // Cache Components (PPR) + partialPrefetching SENGAJA tidak dipakai: runtime
+  // Cloudflare Workers tidak mendukung setTimeout yang dipakai PPR sehingga
+  // request halaman berakhir "hung" → 500/1101 (dibuktikan lewat `wrangler tail`).
+  // Aplikasi tidak memakai `use cache`/`cacheLife`/`cacheTag`, jadi PPR hanya
+  // mempercepat shell statis dan bisa dilepas tanpa mengubah perilaku halaman.
   poweredByHeader: false,
   compress: true,
   reactStrictMode: true,

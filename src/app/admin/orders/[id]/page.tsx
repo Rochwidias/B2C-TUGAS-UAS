@@ -1,11 +1,9 @@
 import type { Metadata } from 'next';
 import AdminOrderDetail from '@/components/admin/AdminOrderDetail';
 
-// Rute ini bergantung pada param request, sama seperti /customizer/[templateId],
-// jadi tidak bisa masuk static shell. `instant = false` membuat Next men-render
-// halaman saat diminta alih-alih menyisakan lubang Suspense yang tidak pernah
-// terisi pada hard load.
-export const instant = false;
+// Rute ini bergantung pada param request, jadi dirender saat diminta (dynamic).
+// Catatan: `export const instant = false` (config khusus Cache Components) sudah
+// dihapus bersama cacheComponents — PPR tidak jalan di runtime Cloudflare Workers.
 
 export async function generateMetadata({
   params,

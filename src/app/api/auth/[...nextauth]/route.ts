@@ -3,9 +3,8 @@
 // docs/FRONTEND-ONLY.md §4 (perubahan kontrak 2026-12-07): /api/auth/*.
 // GET/POST mencakup /api/auth/session, /signin/google, /callback/*, /signout, /csrf.
 //
-// next.config.ts memakai cacheComponents: export const runtime/dynamic/dll
-// dilarang di route segment — jangan ditambahkan di sini. Handler Auth.js
-// membaca cookie/header request sehingga menjadi dynamic secara alami.
+// Handler Auth.js membaca cookie/header request sehingga dynamic secara alami;
+// tidak perlu (dan jangan menambah) segment config runtime/dynamic di sini.
 
 import { handlers } from '@/auth';
 

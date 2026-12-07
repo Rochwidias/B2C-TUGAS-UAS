@@ -71,10 +71,14 @@ tidak mengisi *Build command* di dashboard, jadi `npm ci` menjalankan lifecycle
   `NEXT_PUBLIC_*` ter-bake saat build, jadi ubah = push ulang.
 - Deploy lokal: `npm run deploy` (build OpenNext + wrangler deploy); preview:
   `npm run preview`.
-- Catatan: OpenNext menandai *Node.js middleware* sebagai eksperimental —
-  `src/proxy.ts` masuk kategori itu, jadi gate admin ikut bergantung pada
-  dukungan tersebut. Kalau gate di Worker tidak jalan, pakai jalur self-host
-  di bawah (terbukti lolos suite 25/25).
+- **PPR/Cache Components sengaja dimatikan** (`next.config.ts`): runtime Workers
+  tidak mendukung `setTimeout` yang dipakai PPR, sehingga semua halaman berakhir
+  `500 error 1101` (request hang, terbukti lewat `wrangler tail`). Tanpa PPR,
+  konten dirender statis/dinamis biasa dan seluruh rute worker sehat —
+  diverifikasi: `/` 200, `/admin` 307, `/admin/login` 200, `/orders?...` 200.
+- `src/proxy.ts` masih *Node.js middleware* (eksperimental di OpenNext), tapi
+  gate terbukti jalan di worker: sesi Auth.js diverifikasi `wrangler tail` dan
+  login test → papan pesanan tampil.
 
 ## Self-host (dipakai sekarang: `aether.rochwidias.my.id`)
 

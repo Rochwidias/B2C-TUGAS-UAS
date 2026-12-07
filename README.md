@@ -172,8 +172,10 @@ responsif.
 
 ## Catatan Next.js 16
 
-- `next.config.ts` memakai `cacheComponents`, yang melarang route segment config
-  `export const runtime` dan `export const dynamic`.
+- `next.config.ts` **tidak** memakai `cacheComponents`/`partialPrefetching`: PPR
+  memakai `setTimeout` yang tidak jalan di runtime Cloudflare Workers (request
+  hang → 500/1101). Aplikasi tidak memakai `use cache`/`cacheLife`/`cacheTag`,
+  jadi shell statis + render dinamis biasa sudah cukup.
 - Konvensi `middleware.ts` sudah deprecated; gate admin memakai `src/proxy.ts`
   (wajib di `src/` karena App Router ada di `src/app`).
 
