@@ -1,0 +1,31 @@
+# Deploy produksi lokal Aether Creative (self-host box ini + Cloudflare Tunnel).
+# Pasang:  cp deploy/aether-creative.service ~/.config/systemd/user/
+#          systemctl --user daemon-reload
+#          systemctl --user enable --now aether-creative.service
+#
+# Env dibaca dari .env.local di root repo (gitignored) — file itu dipakai juga
+# oleh `next build`, jadi NEXT_PUBLIC_* ter-bake sesuai isinya. Ganti env =
+# build ulang (`npm run build`) lalu `systemctl --user restart aether-creative`.
+#
+# Port 3015 dipilih supaya tidak bertabrakan dengan service lain di box ini
+# (toko 3002, undangan 3004, chat 3010, adminer 8082). Ingress tunnel:
+# ~/.cloudflared/config.yml → aether.rochwidias.my.id → 127.0.0.1:3015.
+
+[Unit]
+Description=Aether Creative — B2C platform poster (Next.js, self-host)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/rochwidias/Projects/B2C-TUGAS-UAS
+EnvironmentFile=/home/rochwidias/Projects/B2C-TUGAS-UAS/.env.local
+Environment=NODE_ENV=production
+Environment=PORT=3015
+ExecStart=/usr/bin/npx next start -p 3015
+Restart=on-failure
+RestartSec=5
+KillSignal=SIGINT
+
+[Install]
+WantedBy=default.target

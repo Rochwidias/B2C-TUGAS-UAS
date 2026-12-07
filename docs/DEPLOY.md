@@ -26,7 +26,10 @@ Browser  ->  https://<proj>.vercel.app        (Next.js, root directory /)
    | Variabel | Wajib? | Nilai |
    |---|---|---|
    | `NEXT_PUBLIC_WHATSAPP_NUMBER` | **Wajib diganti** | Nomor WhatsApp bisnis Anda, format internasional **tanpa `+` dan tanpa spasi**, contoh `6281234567890`. Dipakai merakit semua link `wa.me` (Buka WhatsApp saat checkout, Chat via WhatsApp di `/orders`, Chat ke Customer di back-office). Placeholder default `6281234567890` akan mengarahkan pesanan ke nomor yang salah. |
-   | `NEXT_PUBLIC_ADMIN_PASSWORD` | Disarankan | Password back-office `/admin/login`. Default `admin123` bila tidak diisi. |
+   | `AUTH_SECRET` | **Wajib** | Rahasia tanda tangan JWT sesi Auth.js, generate `openssl rand -base64 32`. Produksi tanpa env ini menolak semua sesi. |
+   | `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | **Wajib untuk login Google** | OAuth client Google (nama env otomatis next-auth). Redirect URI: `https://<proj>.vercel.app/api/auth/callback/google`. |
+   | `ADMIN_GOOGLE_EMAILS` | **Wajib untuk admin** | Allowlist email admin, dipisah koma. Email lain = role `customer`, `/admin` tetap tertutup. |
+   | `AUTH_URL` | **Wajib bila di belakang proxy/reverse-proxy** | Origin publik persis, mis. `https://aether.rochwidias.my.id`. Tanpa ini Auth.js membangun `signinUrl`/`callbackUrl` dari host internal (`https://localhost:3015`) sehingga callback OAuth salah alamat. |
    | `NEXT_PUBLIC_SITE_URL` | Opsional | URL produksi, mis. `https://<proj>.vercel.app` — dipakai metadata, `sitemap.ts`, dan `robots.ts`. Default `http://localhost:3000`. |
 
 5. Klik **Deploy**. Tunggu build sukses; URL produksi jadi
@@ -50,6 +53,58 @@ adapter:
 
 Build settings: **root `/`**, build command `npm run build`.
 
+## Self-host (dipakai sekarang: `aether.rochwidias.my.id`)
+
+Deploy aktif saat ini **bukan** Vercel: aplikasi jalan sebagai service systemd
+user di box ini, lalu diekspos lewat Cloudflare Tunnel.
+
+```
+Browser -> https://aether.rochwidias.my.id
+        -> Cloudflare Tunnel (hermestunnel)
+        -> http://127.0.0.1:3015  (next start, aether-creative.service)
+```
+
+- **Unit systemd:** [`deploy/aether-creative.service`](../deploy/aether-creative.service)
+  — `WorkingDirectory` repo, `EnvironmentFile=.env.local`, `PORT=3015`.
+  Port 3015 dipilih agar tidak bertabrakan dengan service lain di box
+  (toko 3002, undangan 3004, chat 3010, adminer 8082).
+- **Env produksi:** `.env.local` di root repo (gitignored, mode 600). Dibaca
+  `next build` **dan** `next start`; `NEXT_PUBLIC_*` ter-bake saat build.
+  Minimal: `AUTH_SECRET` (`openssl rand -base64 32`), `AUTH_URL`,
+  `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_WHATSAPP_NUMBER`, `ADMIN_GOOGLE_EMAILS`.
+- **Ingress tunnel:** `~/.cloudflared/config.yml` →
+  `aether.rochwidias.my.id` → `http://127.0.0.1:3015`; CNAME dibuat dengan
+  `cloudflared tunnel route dns hermestunnel aether.rochwidias.my.id`.
+
+Alur kerja rutin:
+
+```bash
+npm run build                                  # wajib setelah ubah kode / NEXT_PUBLIC_*
+systemctl --user restart aether-creative       # layani build baru
+systemctl --user status aether-creative
+bash tests/verify.sh                           # suite uji (server sendiri, port 3720)
+```
+
+Verifikasi cepat produksi (semua harus sesuai):
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' https://aether.rochwidias.my.id/          # 200
+curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' https://aether.rochwidias.my.id/admin
+# 307 -> https://aether.rochwidias.my.id/admin/login?from=%2Fadmin
+curl -s https://aether.rochwidias.my.id/sitemap.xml | head -3                      # loc = domain publik
+curl -s https://aether.rochwidias.my.id/api/auth/providers | grep -o 'callbackUrl":"[^"]*'
+# harus https://aether.rochwidias.my.id/api/auth/callback/... (bukan localhost)
+```
+
+**Catatan jujur soal login di host ini:** belum ada `AUTH_GOOGLE_ID` /
+`AUTH_GOOGLE_SECRET` di box ini, jadi "Masuk dengan Google" belum bisa dipakai.
+Untuk demo UAS, `.env.local` menyalakan `AUTH_TEST_LOGIN=1` +
+`ADMIN_GOOGLE_EMAILS=admin@test.local` sehingga tombol **Login test** muncul di
+`/admin/login`. Itu **sengaja terbuka untuk demo** — siapa pun bisa membuka
+papan admin, tapi data pesanan tetap localStorage per browser sehingga tidak ada
+data server yang bisa dibaca. Kalau ingin gate sungguhan: isi kredensial OAuth
+Google, kosongkan `AUTH_TEST_LOGIN`, rebuild + restart.
+
 ## Verifikasi setelah deploy
 
 1. Buka URL produksi (root `/`) -> katalog menampilkan **3 kartu poster**
@@ -60,9 +115,9 @@ Build settings: **root `/`**, build command `npm run build`.
    WhatsApp** (link `wa.me`). Pastikan nomor tujuan di link adalah nomor Anda,
    bukan placeholder.
 3. Buka `/orders?number=UK-ORD-8812` -> pesanan demo tampil (auto-lookup).
-4. Buka `/admin/login` -> login dengan `NEXT_PUBLIC_ADMIN_PASSWORD` (default
-   `admin123`) -> kanban tampil dengan pesanan demo **UK-ORD-8812**; pindah
-   status dari kanban dan kartu pindah kolom.
+4. Buka `/admin/login` -> klik **Masuk dengan Google** dengan akun yang masuk
+   `ADMIN_GOOGLE_EMAILS` -> kanban tampil dengan pesanan demo **UK-ORD-8812**;
+   pindah status dari kanban dan kartu pindah kolom.
 
 ## Catatan penting (jujur soal batas aplikasi)
 
@@ -70,8 +125,10 @@ Build settings: **root `/`**, build command `npm run build`.
   dipakai memesan. Perangkat/browser lain (termasuk perangkat admin) **tidak
   melihat** pesanan tersebut. Tidak ada sinkronisasi antar perangkat — ini
   memang demo tanpa backend.
-- **Gate admin tingkat demo.** Password dibandingkan di client
-  (`NEXT_PUBLIC_ADMIN_PASSWORD` ikut bundle) dan cookie `admin_session`
-  diperiksa keberadaannya saja oleh proxy (`src/proxy.ts`). **Bukan keamanan produksi.**
+- **Gate admin memverifikasi sesi JWT.** Proxy (`src/proxy.ts`) mendecode cookie
+  `authjs.session-token` / `__Secure-authjs.session-token` dengan `AUTH_SECRET`
+  lalu mencocokkan email ke `ADMIN_GOOGLE_EMAILS`; cookie palsu dan sesi customer
+  ditolak. Ini tetap gate demo — sesi ada di cookie browser, **bukan keamanan
+  produksi penuh** (lihat `docs/FRONTEND-ONLY.md`, amendemen 2026-12-07).
 - **Data hilang bila cache browser dibersihkan** atau mode incognito ditutup.
   Itu perilaku normal localStorage.
