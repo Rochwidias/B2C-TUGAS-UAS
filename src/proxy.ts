@@ -1,35 +1,48 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { decode } from 'next-auth/jwt';
+import { authSecret, isAdminEmail, pickSessionCookie } from '@/lib/auth-session';
 
-// Gate back-office versi frontend-only (docs/FRONTEND-ONLY.md §4): aplikasi
-// tidak punya backend, jadi proxy hanya memeriksa KEBERADAAN cookie sesi,
-// bukan keabsahannya. Cookie diterbitkan AdminLogin lewat `document.cookie`
-// setelah password dicocokkan dengan NEXT_PUBLIC_ADMIN_PASSWORD, dan hanya
-// dihapus oleh tombol logout di AdminShell — proxy tidak pernah
-// menghapus/mengubah cookie. Gate ini tingkat demo: password ikut bundle
-// client, jadi jangan anggap ini pengaman produksi.
+// Gerbang back-office (docs/FRONTEND-ONLY.md §4 versi 2026-12-07): login admin
+// kini Google via Auth.js, jadi proxy MEMVERIFIKASI sesi — bukan sekadar
+// memeriksa keberadaan cookie.
 //
-// Catatan Next.js 16: konvensi `middleware.ts` deprecated dan diganti
-// `proxy.ts` (node_modules/next/dist/docs/01-app/.../file-conventions/proxy.md).
-// Karena App Router ada di `src/app`, file ini WAJIB berada di `src/` —
-// di root proyek ia tidak pernah dimuat (gate /admin membalas 200 tanpa cookie).
+// Mekanisme: ambil cookie JWT `authjs.session-token` (atau `__Secure-authjs.session-token`
+// di https) → decode dengan AUTH_SECRET lewat next-auth/jwt → email hasil decode
+// diverifikasi terhadap allowlist ADMIN_GOOGLE_EMAILS. Tanpa cookie, cookie palsu,
+// sesi customer, atau secret tidak cocok → redirect /admin/login?from=...
+// Halaman /admin/login selalu lolos gate supaya tidak pernah berputar ke dirinya
+// sendiri.
+//
+// Catatan Next.js 16: `middleware.ts` deprecated diganti `proxy.ts` dan file ini
+// WAJIB berada di `src/` (satu level dengan `app/`) — di root proyek ia tidak
+// pernah dimuat. Cache Components melarang export runtime/dynamic di route
+// segment; proxy hanya memakai `matcher`, bukan segment config semacam itu.
 
-// Nama cookie dibangun dari dua bagian supaya tidak tertukar dengan placeholder
-// saat file ditulis ulang oleh alat — nama ini adalah kunci seluruh gerbang admin.
-const ADMIN_PART = 'admin';
-const SESSION_PART = 'session';
-const ADMIN_SESSION_COOKIE = `${ADMIN_PART}_${SESSION_PART}`;
-
-export function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // Halaman login selalu bisa dibuka — tanpa pengecualian ini, kunjungan tanpa
-  // cookie ke /admin/login akan diarahkan ke dirinya sendiri tanpa akhir.
+  // sesi valid ke /admin/login akan diarahkan ke dirinya sendiri tanpa akhir.
   if (pathname === '/admin/login') return NextResponse.next();
 
-  // Cookie ada → dianggap masuk. Tidak ada verifikasi ke mana pun.
-  if (request.cookies.has(ADMIN_SESSION_COOKIE)) return NextResponse.next();
+  const cookieName = pickSessionCookie(request.cookies);
+  const raw = cookieName ? request.cookies.get(cookieName)?.value : undefined;
 
-  // Tanpa cookie → ke login, membawa path asal supaya AdminLogin bisa
+  let allowed = false;
+  if (raw && cookieName) {
+    try {
+      // decode melempar/batal untuk token rusak, tanda tangan salah, atau
+      // AUTH_SECRET kosong — semuanya berarti sesi tidak sah.
+      const token = await decode({ token: raw, secret: authSecret(), salt: cookieName });
+      allowed = isAdminEmail(token?.email);
+    } catch {
+      allowed = false;
+    }
+  }
+
+  if (allowed) return NextResponse.next();
+
+  // Tanpa sesi admin valid → ke login, membawa path asal supaya AdminLogin bisa
   // mengembalikan admin ke halaman yang sama setelah masuk.
   const loginUrl = new URL('/admin/login', request.url);
   loginUrl.searchParams.set('from', pathname);

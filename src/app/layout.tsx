@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Archivo, Instrument_Serif, JetBrains_Mono } from "next/font/google";
 import { ToastProvider } from "@/components/ui/Toast";
+import { AuthProvider } from "@/components/ui/AuthProvider";
 import "./globals.css";
 
 // Tipografi mengikuti design-system/craftai-studio/DESIGN.md:
@@ -104,7 +105,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         >
           Lompat ke konten
         </a>
-        <ToastProvider>{children}</ToastProvider>
+        <AuthProvider>
+          <ToastProvider>{children}</ToastProvider>
+        </AuthProvider>
       </body>
     </html>
   );

@@ -2,23 +2,19 @@
 
 // Formulir login back office. Dipisah dari page.tsx supaya halaman tetap bisa
 // mengekspor metadata (halaman 'use client' tidak boleh).
+//
+// Kontrak 2026-12-07 (docs/FRONTEND-ONLY.md §4): TIDAK ada lagi password
+// admin123 dan TIDAK ada cookie admin_session. Admin masuk lewat Google
+// (Auth.js v5, signIn('google')); tombol login test hanya dirender bila
+// provider Credentials memang aktif di server (AUTH_TEST_LOGIN terisi "1"
+// lewat GET /api/auth/providers, jadi tidak bergantung nilai env yang
+// ter-bake saat build).
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useState } from 'react';
+import { getProviders, signIn } from 'next-auth/react';
 import { ThemeToggle } from '@/components/shop/ThemeToggle';
-
-// Login lokal tanpa backend (docs/FRONTEND-ONLY.md §4): password dicocokkan
-// dengan env NEXT_PUBLIC_ADMIN_PASSWORD, lalu cookie sesi diterbitkan langsung
-// dari browser. Gate ini tingkat demo — password ikut bundle client.
-const ADMIN_PASSWORD = process.env.NEXT_PUBLIC_ADMIN_PASSWORD ?? 'admin123';
-
-// Nama cookie dibangun dari dua bagian supaya tidak tertukar dengan placeholder
-// saat file ditulis ulang oleh alat — harus persis 'admin_session' agar
-// middleware mengenalinya.
-const ADMIN_PART = 'admin';
-const SESSION_PART = 'session';
-const ADMIN_SESSION_COOKIE = `${ADMIN_PART}_${SESSION_PART}`;
+import { TEST_EMAIL } from '@/lib/auth-session';
 
 /** Hanya path internal yang boleh jadi tujuan redirect setelah login. */
 function safeFrom(value: string | null): string {
@@ -28,13 +24,28 @@ function safeFrom(value: string | null): string {
   return value;
 }
 
+// Pesan galat Auth.js (?error=...) diterjemahkan ke bahasa halaman.
+const ERROR_MESSAGES: Record<string, string> = {
+  CredentialsSignin: 'Login test ditolak: email tidak dikenali provider uji.',
+  AccessDenied: 'Akses ditolak: email tidak masuk allowlist ADMIN_GOOGLE_EMAILS.',
+  Configuration: 'Konfigurasi Auth.js bermasalah — periksa AUTH_SECRET dan env provider.',
+  OAuthSignin: 'Memulai login Google gagal — periksa AUTH_GOOGLE_ID / AUTH_GOOGLE_SECRET.',
+  OAuthCallback: 'Respons Google tidak diterima — periksa AUTH_GOOGLE_ID / AUTH_GOOGLE_SECRET.',
+  OAuthAccountNotLinked: 'Akun Google belum tertaut. Gunakan email yang sama dengan sebelumnya.',
+  Default: 'Gagal masuk. Coba lagi.',
+};
+
 function LoginForm() {
-  const router = useRouter();
-  // Param ?from= dibaca dari window.location di effect — sengaja BUKAN lewat
-  // useSearchParams — supaya formulir tercetak penuh di HTML statis tanpa
-  // fallback Suspense: field password tampil sejak domcontentloaded, bukan
+  // Param ?from= dan ?error= dibaca dari window.location di effect — sengaja
+  // BUKAN lewat useSearchParams — supaya formulir tercetak penuh di HTML statis
+  // tanpa fallback Suspense: tombol masuk tampil sejak domcontentloaded, bukan
   // baru setelah hidrasi (dulu menyebabkan race di uji gate dan login).
   const [from, setFrom] = useState('/admin');
+  const [error, setError] = useState<string | null>(null);
+  // null = belum tahu; provider Credentials hanya ada bila server menyalakan
+  // AUTH_TEST_LOGIN terisi "1"
+  const [providers, setProviders] = useState<Awaited<ReturnType<typeof getProviders>> | null>(null);
+  const [busy, setBusy] = useState(false);
 
   // Pembacaan dibungkus microtask supaya tidak ada setState sinkron di effect
   // (react-hooks/set-state-in-effect) — pola yang sama dengan pemulihan brief
@@ -43,44 +54,62 @@ function LoginForm() {
     let alive = true;
     Promise.resolve().then(() => {
       if (!alive) return;
-      const value = new URLSearchParams(window.location.search).get('from');
-      setFrom(safeFrom(value));
+      const params = new URLSearchParams(window.location.search);
+      setFrom(safeFrom(params.get('from')));
+      const code = params.get('error');
+      if (code) {
+        setError(ERROR_MESSAGES[code] ?? ERROR_MESSAGES.Default);
+        // Buang ?error= dari URL supaya reload tidak mengulang pesan yang sama.
+        params.delete('error');
+        const query = params.toString();
+        window.history.replaceState(
+          null,
+          '',
+          `${window.location.pathname}${query ? `?${query}` : ''}`
+        );
+      }
     });
     return () => {
       alive = false;
     };
   }, []);
 
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
+  // Daftar provider dari server: satu-satunya sumber yang benar-benar tahu
+  // apakah login test aktif (env dibaca oleh route handler, bukan bundel client).
+  useEffect(() => {
+    let alive = true;
+    getProviders()
+      .then((list) => {
+        if (alive) setProviders(list);
+      })
+      .catch(() => {
+        // Gagal mengambil daftar provider → dianggap tidak tahu; tombol login
+        // test tetap disembunyikan (null = belum diketahui).
+        if (alive) setProviders(null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
-  // Tidak ada jaringan: password dicocokkan lokal, cookie diterbitkan langsung,
-  // lalu middleware membiarkan request /admin berikutnya lewat.
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-
-    if (!password.trim()) {
-      setError('Password wajib diisi.');
-      inputRef.current?.focus();
-      return;
-    }
-
-    if (password !== ADMIN_PASSWORD) {
-      setError('Password salah. Periksa kembali lalu coba lagi.');
-      setPassword('');
-      inputRef.current?.focus();
-      return;
-    }
-
+  function startLogin(provider: 'google' | 'credentials') {
+    if (busy) return;
+    setBusy(true);
     setError(null);
-    // Sesi demo 7 hari — nama cookie harus persis 'admin_session'.
-    document.cookie = `${ADMIN_SESSION_COOKIE}=local-demo; path=/; max-age=604800; SameSite=Lax`;
-    router.push(from);
+    // callbackUrl membawa kembali admin ke halaman asal (?from=).
+    void signIn(provider, {
+      callbackUrl: from,
+      ...(provider === 'credentials' ? { email: TEST_EMAIL } : {}),
+    }).catch(() => {
+      setBusy(false);
+      setError(ERROR_MESSAGES.Default);
+    });
   }
 
+  const testLoginEnabled = Boolean(providers?.credentials);
+
   return (
-    <form onSubmit={submit} className="flex flex-col" noValidate>
+    <form className="flex flex-col" noValidate>
       <div className="flex items-baseline justify-between gap-2 border-b border-rule px-4 py-2.5">
         <h2 className="font-mono text-[10px] tracking-[0.14em] text-ink-soft uppercase">
           Lembar akses / 01
@@ -91,42 +120,26 @@ function LoginForm() {
       </div>
 
       <div className="px-4 py-4">
-        <label htmlFor="admin-password" className="mb-1.5 block text-[12px] font-semibold text-ink">
-          Password admin
-        </label>
-        <input
-          ref={inputRef}
-          id="admin-password"
-          type="password"
-          autoComplete="current-password"
-          value={password}
-          onChange={(event) => {
-            setPassword(event.target.value);
-            setError(null);
-          }}
-          placeholder="Masukkan password"
-          aria-describedby="password-hint"
-          aria-invalid={error ? true : undefined}
-          className={`min-h-11 w-full border bg-paper px-2.5 text-[13px] text-ink placeholder:text-ink-soft/80 transition focus:border-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60 ${
-            error ? 'border-danger' : 'border-rule'
-          }`}
-        />
-        <p
-          id="password-hint"
-          className="mt-2 border border-dashed border-rule px-2 py-1.5 text-[11px] text-ink-soft"
-        >
-          Password diatur lewat env NEXT_PUBLIC_ADMIN_PASSWORD (default: admin123) dan dicocokkan
-          lokal di browser — tanpa server. Gate demo: password ikut bundle client (README).
+        <p className="mb-2 text-[12.5px] leading-relaxed text-ink-soft">
+          Masuk memakai akun Google resmi tim Aether Creative. Email yang masuk allowlist
+          <span className="text-ink"> ADMIN_GOOGLE_EMAILS</span> membuka papan pesanan; akun
+          Google lain tetap dilayani sebagai customer.
         </p>
 
         <button
-          type="submit"
-          className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 border border-ink bg-ink px-4 text-[12.5px] font-semibold text-paper transition hover:border-accent hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          type="button"
+          data-testid="signin-google"
+          onClick={() => startLogin('google')}
+          disabled={busy}
+          className="flex min-h-11 w-full items-center justify-center gap-2 border border-ink bg-ink px-4 text-[12.5px] font-semibold text-paper transition hover:border-accent hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60"
         >
-          Masuk ke back office
+          <span aria-hidden="true" className="font-mono text-[13px] leading-none">
+            G
+          </span>
+          Masuk dengan Google
         </button>
 
-        {/* Pesan galat tampil inline: password salah atau field kosong. */}
+        {/* Pesan galat tampil inline: galat Auth.js (?error=) atau kegagalan lokal. */}
         <p
           role="alert"
           aria-live="polite"
@@ -135,6 +148,26 @@ function LoginForm() {
           }`}
         >
           {error ?? '\u00A0'}
+        </p>
+
+        {/* Login test e2e: hanya bila server menyalakan AUTH_TEST_LOGIN terisi "1"
+            (terdeteksi dari /api/auth/providers), tidak pernah di dev/produksi. */}
+        {testLoginEnabled ? (
+          <button
+            type="button"
+            data-testid="test-login"
+            onClick={() => startLogin('credentials')}
+            disabled={busy}
+            className="mt-1 flex min-h-11 w-full items-center justify-center gap-2 border border-rule bg-paper px-4 font-mono text-[10px] tracking-wide text-ink-soft uppercase transition hover:border-ink hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60"
+          >
+            Login test · {TEST_EMAIL}
+          </button>
+        ) : null}
+
+        <p className="mt-3 border border-dashed border-rule px-2 py-1.5 text-[11px] text-ink-soft">
+          Sesi berupa cookie JWT Auth.js yang diverifikasi proxy setiap request ke /admin —
+          tanpa password yang dibagikan ke bundle client. Env: AUTH_SECRET, AUTH_GOOGLE_ID,
+          AUTH_GOOGLE_SECRET, ADMIN_GOOGLE_EMAILS (README).
         </p>
 
         {from !== '/admin' ? (
@@ -194,11 +227,11 @@ export default function AdminLogin() {
           <dl className="mt-6 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-paper/25 pt-4 font-mono text-[10.5px]">
             <div>
               <dt className="tracking-wide text-paper/60 uppercase">Sesi</dt>
-              <dd className="mt-0.5 text-paper">Cookie admin_session</dd>
+              <dd className="mt-0.5 text-paper">Cookie JWT Auth.js</dd>
             </div>
             <div>
-              <dt className="tracking-wide text-paper/60 uppercase">Data</dt>
-              <dd className="mt-0.5 text-paper">Demo lokal</dd>
+              <dt className="tracking-wide text-paper/60 uppercase">Masuk</dt>
+              <dd className="mt-0.5 text-paper">Google OAuth</dd>
             </div>
             <div>
               <dt className="tracking-wide text-paper/60 uppercase">Status</dt>

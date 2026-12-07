@@ -78,6 +78,21 @@ wait_ready() {
 cd "$APP_DIR" || exit 1
 mkdir -p "$SHOTS"
 
+# Env Auth.js v5 untuk server uji (hanya untuk suite ini, bukan produksi):
+#   AUTH_TEST_LOGIN    menyalakan Credentials provider -> tombol login test
+#                      e2e di /admin/login. Nilai default: "1".
+#   ADMIN_GOOGLE_EMAILS allowlist role admin; default admin@test.local supaya
+#   AUTH_SECRET        rahasia tanda tangan JWT sesi (wajib untuk `next start').
+# Semua di-export SEBELUM server dinyalakan: nilai dibaca saat module load
+# route handler dan oleh decode JWT di src/proxy.ts.
+export AUTH_TEST_LOGIN="${AUTH_TEST_LOGIN:-1}"
+export ADMIN_GOOGLE_EMAILS="${ADMIN_GOOGLE_EMAILS:-admin@test.local}"
+export AUTH_SECRET="${AUTH_SECRET:-aether-suite-e2e-secret}"
+# AUTH_URL WAJIB menunjuk server uji: kalau tidak, Auth.js memakai AUTH_URL dari
+# .env.local (domain produksi) untuk membangun callbackUrl dan browser uji
+# terlempar keluar dari :$PORT ke situs publik.
+export AUTH_URL="${AUTH_URL:-$BASE_URL}"
+
 echo "== Menyalakan server Next di :$PORT =="
 if [ -f .next/BUILD_ID ]; then
   npx next start -p "$PORT" >"$SERVER_LOG" 2>&1 &

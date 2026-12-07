@@ -11,7 +11,7 @@ Skenario minimum:
   (a) beranda menampilkan katalog 3 kartu poster + 2 kartu paket;
   (b) alur customizer membuat pesanan -> nomor berpola UK-ORD-\\d{4};
   (c) /orders?number=UK-ORD-8812 auto-lookup menampilkan pesanan demo;
-  (d) /admin/login password admin123 -> masuk kanban, pesanan demo tampil;
+  (d) /admin/login tombol login test e2e -> masuk kanban, pesanan demo tampil;
   (e) ubah status pesanan dari kanban -> kartu pindah kolom.
 """
 import json
@@ -190,31 +190,27 @@ def test_03_orders_auto_lookup_pesanan_demo(page):
 
 
 def test_04_admin_login_masuk_kanban(admin_page):
-    """(d) Login admin123 di /admin/login -> kanban dengan pesanan demo.
+    """(d) Masuk lewat tombol login test e2e di /admin/login -> kanban berisi
+    pesanan demo. Gerbang /admin tanpa sesi diuji di test_features (test_07);
+    tes ini fokus alur masuk + kanban sesuai skenario (d).
 
-    Redirect gate /admin tanpa cookie diuji terpisah di test_features
-    (test_07); tes ini fokus pada alur login + kanban sesuai skenario (d).
-    """
+    Password admin123 sudah dihapus dari aplikasi (kontrak 2026-12-07): admin
+    masuk lewat Google/Auth.js; tombol login test hanya ada bila server
+    menyalakan provider Credentials (env AUTH_TEST_LOGIN)."""
     # Seed pesanan demo di konteks admin ini lewat halaman lacak (store kosong).
     admin_page.goto(f"{BASE}/orders?number={DEMO_NUMBER}", wait_until="domcontentloaded")
     admin_page.wait_for_selector("[data-testid='track-result']", state="visible")
 
     admin_page.goto(f"{BASE}/admin/login", wait_until="domcontentloaded")
-    pwd = admin_page.locator("input[type='password']").first
-    assert pwd.count() > 0, "field password login admin tidak ada"
-
-    # Password salah -> ditolak, tetap di halaman login dengan pesan error.
-    pwd.fill("pasti-salah")
-    admin_page.locator("form button[type='submit']").first.click()
-    admin_page.wait_for_timeout(1200)
-    assert "/admin/login" in admin_page.url, "password salah ternyata diterima"
-    assert admin_page.locator("[role='alert']").count() > 0, (
-        "password salah diterima tanpa pesan error"
+    # Tombol Google tercetak sejak HTML pertama; field password sudah lenyap.
+    admin_page.wait_for_selector("[data-testid='signin-google']", state="visible")
+    assert admin_page.locator("input[type='password']").count() == 0, (
+        "field password masih ada di halaman login admin"
     )
 
-    # Password benar (default NEXT_PUBLIC_ADMIN_PASSWORD) -> masuk kanban.
-    pwd.fill("admin123")
-    admin_page.locator("form button[type='submit']").first.click()
+    # Tombol login test muncul setelah daftar provider dari /api/auth/providers.
+    admin_page.wait_for_selector("[data-testid='test-login']", state="visible", timeout=45000)
+    admin_page.locator("[data-testid='test-login']").click()
     admin_page.wait_for_url(re.compile(r"/admin/?$"), timeout=45000)
     admin_page.wait_for_selector("h2:text-is('Backlog')", state="visible", timeout=45000)
 

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { AccountMenu } from './AccountMenu';
 import { ThemeToggle } from './ThemeToggle';
 
 // Navigasi hanya berisi tujuan yang benar-benar ada: /#cara-kerja, /#katalog,
@@ -43,6 +44,8 @@ export function Header() {
               </Link>
             ))}
           </nav>
+
+          <AccountMenu />
 
           <ThemeToggle className="hidden sm:grid" />
 

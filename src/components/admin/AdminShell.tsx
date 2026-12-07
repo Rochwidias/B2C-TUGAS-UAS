@@ -1,16 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { Suspense, type ReactNode } from 'react';
+import { signOut } from 'next-auth/react';
 import { ThemeToggle } from '@/components/shop/ThemeToggle';
-
-// Nama cookie sesi — harus persis 'admin_session' agar cocok dengan yang
-// diterbitkan AdminLogin dan diperiksa middleware. Logout satu-satunya tempat
-// cookie dihapus (middleware tidak pernah menyentuhnya).
-const ADMIN_PART = 'admin';
-const SESSION_PART = 'session';
-const ADMIN_SESSION_COOKIE = `${ADMIN_PART}_${SESSION_PART}`;
 
 // Navigasi hanya memuat tujuan yang benar benar ada: papan (/admin) dan
 // storefront customer (/). Halaman daftar order belum ada, jadi tidak diiklankan.
@@ -84,15 +78,12 @@ export default function AdminShell({ children }: { children: ReactNode }) {
   );
 }
 
-// Tombol keluar: hapus cookie sesi lokal lalu kembali ke halaman login.
-// Middleware hanya memeriksa keberadaan cookie, jadi menghapusnya cukup untuk
-// menutup sesi — tidak ada endpoint apa pun yang perlu dihubungi.
+// Tombol keluar: memutus sesi Auth.js di server (POST /api/auth/signout → cookie
+// JWT dihapus, token diblacklist) lalu kembali ke halaman login. Gerbang proxy
+// tidak pernah menyentuh cookie — menghapusnya di sini cukup menutup sesi.
 function LogoutButton() {
-  const router = useRouter();
-
   function logout() {
-    document.cookie = `${ADMIN_SESSION_COOKIE}=; path=/; max-age=0`;
-    router.push('/admin/login');
+    void signOut({ callbackUrl: '/admin/login' });
   }
 
   return (

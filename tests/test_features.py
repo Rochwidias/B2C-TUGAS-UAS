@@ -53,6 +53,30 @@ def track_demo(page):
     return page.wait_for_selector("[data-testid='track-result']", state="visible")
 
 
+def login_admin(page):
+    """Masuk back-office lewat tombol login test e2e (Auth.js Credentials).
+
+    Tombol itu hanya dirender bila server menyalakan AUTH_TEST_LOGIN —
+    tests/verify.sh mengekspor env tersebut ke `next start`. Password admin123
+    sudah tidak ada di aplikasi sejak kontrak 2026-12-07 (admin masuk Google).
+    """
+    page.goto(f"{BASE}/admin/login", wait_until="domcontentloaded")
+    page.wait_for_selector("[data-testid='signin-google']", state="visible")
+    page.wait_for_selector("[data-testid='test-login']", state="visible", timeout=45000)
+    page.locator("[data-testid='test-login']").click()
+    page.wait_for_url(re.compile(r"/admin/?$"), timeout=45000)
+
+
+def sign_in_via_api(page, email):
+    """Buat sesi Auth.js di konteks browser yang sama lewat /api/auth/csrf +
+    /api/auth/callback/credentials — dipakai uji role customer vs gerbang admin."""
+    csrf = page.request.get(f"{BASE}/api/auth/csrf").json()["csrfToken"]
+    page.request.post(
+        f"{BASE}/api/auth/callback/credentials",
+        form={"csrfToken": csrf, "callbackUrl": "/orders", "email": email},
+    )
+
+
 @pytest.fixture(scope="module")
 def browser():
     with sync_playwright() as p:
@@ -174,9 +198,14 @@ def test_06_customizer_counter_dan_tombol_kirim(page):
 def test_07_admin_gate_arahkan_ke_login(page):
     page.goto(f"{BASE}/admin", wait_until="domcontentloaded")
     page.wait_for_url("**/admin/login**", timeout=45000)
-    assert "/admin/login" in page.url, f"tanpa cookie tidak dilempar ke login: {page.url}"
-    pwd = page.locator("input[type='password']")
-    assert pwd.count() > 0, "field password tidak ada di halaman login"
+    assert "/admin/login" in page.url, f"tanpa sesi tidak dilempar ke login: {page.url}"
+    # Halaman login kini Auth.js: tombol Google tercetak sejak HTML pertama,
+    # field password admin123 sudah dihapus dari aplikasi.
+    page.wait_for_selector("[data-testid='signin-google']", state="visible")
+    assert page.locator("input[type='password']").count() == 0, (
+        "field password masih ada di halaman login admin"
+    )
+    assert page.locator("[role='alert']").count() > 0, "slot pesan galat tidak ada"
 
 
 def test_08_admin_login_kanban_statistik_cari(page):
@@ -184,10 +213,7 @@ def test_08_admin_login_kanban_statistik_cari(page):
     page.goto(f"{BASE}/orders?number={DEMO_NUMBER}", wait_until="domcontentloaded")
     page.wait_for_selector("[data-testid='track-result']", state="visible")
 
-    page.goto(f"{BASE}/admin/login", wait_until="domcontentloaded")
-    page.fill("input[type='password']", "admin123")
-    page.locator("form button[type='submit']").first.click()
-    page.wait_for_url(re.compile(r"/admin/?$"), timeout=45000)
+    login_admin(page)
     page.wait_for_selector("h2:text-is('Backlog')", state="visible", timeout=45000)
     assert page.get_by_text(DEMO_NUMBER).count() > 0, "pesanan demo tidak tampil di kanban"
 
@@ -221,10 +247,7 @@ def test_09_admin_editor_simpan_dua_kali_tidak_menambah_draft(page):
     )
     assert order_id, "order demo tidak tersimpan di localStorage"
 
-    page.goto(f"{BASE}/admin/login", wait_until="domcontentloaded")
-    page.fill("input[type='password']", "admin123")
-    page.locator("form button[type='submit']").first.click()
-    page.wait_for_url(re.compile(r"/admin/?$"), timeout=45000)
+    login_admin(page)
 
     page.goto(f"{BASE}/admin/orders/{order_id}", wait_until="domcontentloaded")
     page.wait_for_selector("#poster-headline", state="visible", timeout=45000)
@@ -306,10 +329,7 @@ def test_12_status_paid_sinkron_dan_editor_tidak_menambah_kuota(browser):
         assert demo_id, "order demo tidak ditemukan di localStorage"
 
         # Login admin lalu pindahkan status ke Paid.
-        pg.goto(f"{BASE}/admin/login", wait_until="domcontentloaded")
-        pg.fill("input[type='password']", "admin123")
-        pg.locator("form button[type='submit']").first.click()
-        pg.wait_for_url(re.compile(r"/admin/?$"), timeout=45000)
+        login_admin(pg)
         pg.wait_for_selector("h2:text-is('Backlog')", state="visible")
 
         card = pg.locator(f"text={DEMO_NUMBER}").first.locator(
@@ -377,10 +397,7 @@ def test_13_delivery_catatan_tanpa_tautan(browser):
         )
         assert demo_id, "order demo tidak ditemukan di localStorage"
 
-        pg.goto(f"{BASE}/admin/login", wait_until="domcontentloaded")
-        pg.fill("input[type='password']", "admin123")
-        pg.locator("form button[type='submit']").first.click()
-        pg.wait_for_url(re.compile(r"/admin/?$"), timeout=45000)
+        login_admin(pg)
 
         pg.goto(f"{BASE}/admin/orders/{demo_id}", wait_until="domcontentloaded")
         pg.wait_for_selector("#delivery-note", state="visible")
@@ -408,3 +425,56 @@ def test_13_delivery_catatan_tanpa_tautan(browser):
         )
     finally:
         context.close()
+
+
+def test_14_gate_admin_cookie_palsu_ditolak(page):
+    """Gerbang memverifikasi JWT, bukan keberadaan cookie: cookie buatan dan
+    cookie lama admin_session sama-sama dilempar ke /admin/login."""
+    page.context.add_cookies(
+        [
+            {"name": "authjs.session-token", "value": "bukan-jwt-valid", "url": BASE},
+            {"name": "admin_session", "value": "local-demo", "url": BASE},
+        ]
+    )
+    page.goto(f"{BASE}/admin", wait_until="domcontentloaded")
+    page.wait_for_url("**/admin/login**", timeout=45000)
+    assert "/admin/login" in page.url, f"cookie palsu lolos gate: {page.url}"
+    assert "from=%2Fadmin" in page.url or "from=/admin" in page.url, (
+        f"path asal tidak dibawa ke halaman login: {page.url}"
+    )
+
+
+def test_15_sesi_customer_tidak_membuka_admin(page):
+    """Login customer (di luar allowlist ADMIN_GOOGLE_EMAILS) tetap dilayani di
+    shop, tetapi /admin tetap tertutup — allowlist yang menentukan role admin."""
+    sign_in_via_api(page, "customer" + "@test.local")
+
+    page.goto(f"{BASE}/orders", wait_until="domcontentloaded")
+    page.wait_for_selector("[data-testid='shop-account']", state="visible", timeout=45000)
+    account = page.locator("[data-testid='shop-account']").inner_text()
+    assert "customer" in account, f"identitas Google tidak tampil di header: {account!r}"
+
+    page.goto(f"{BASE}/admin", wait_until="domcontentloaded")
+    page.wait_for_url("**/admin/login**", timeout=45000)
+    assert "/admin/login" in page.url, f"sesi customer membuka /admin: {page.url}"
+
+
+def test_16_header_tombol_masuk_google_opsional(page):
+    """Header shop menawarkan masuk Google secara opsional; alur lacak pesanan
+    via nomor order tidak berubah (tetap terbuka tanpa login)."""
+    page.goto(f"{BASE}/orders", wait_until="domcontentloaded")
+    page.wait_for_selector("[data-testid='shop-signin']", state="visible")
+    page.wait_for_selector("#order-number", state="visible")
+    assert page.locator("input[type='password']").count() == 0, (
+        "halaman lacak malah menampilkan field password"
+    )
+
+
+def test_17_keluar_admin_sesi_terhapus(page):
+    """Tombol Keluar memakai signOut Auth.js: sesi dihapus dan /admin tertutup."""
+    login_admin(page)
+    page.locator("button[aria-label='Keluar dari back office']").click()
+    page.wait_for_url("**/admin/login**", timeout=45000)
+    page.goto(f"{BASE}/admin", wait_until="domcontentloaded")
+    page.wait_for_url("**/admin/login**", timeout=45000)
+    assert "/admin/login" in page.url, "sesi masih terbuka setelah tombol Keluar"
