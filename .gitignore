@@ -45,3 +45,9 @@ Thumbs.db
 
 # Next.js generated types
 next-env.d.ts
+
+# Cloudflare / OpenNext
+.open-next/
+.wrangler/
+.dev.vars
+.dev.vars.*

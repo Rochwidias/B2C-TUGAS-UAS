@@ -1,0 +1,48 @@
+{
+  // Cloudflare Workers config untuk build OpenNext app ini.
+  //
+  // WHY THIS FILE EXISTS: tanpa wrangler config yang di-commit, build CI Cloudflare
+  // menjalankan `@opennextjs/cloudflare migrate` tiap deploy dan menghasilkan setup
+  // yang TIDAK KONSISTEN: worker dideploy dengan nama `b2c-tugas-uas` (nama project
+  // di dashboard) sementara binding service WORKER_SELF_REFERENCE dibakar ke
+  // `aether-creative` (nama field `name` di package.json). Self-reference harus
+  // menunjuk ke nama worker sendiri, jadi deploy gagal dengan:
+  //   Service binding 'WORKER_SELF_REFERENCE' references Worker 'aether-creative'
+  //   which was not found. [code: 10143]
+  //
+  // Kunci: `name` DI SINI = nama Worker di dashboard = nilai `service` di bawah.
+  // Kalau rename project di dashboard, ketiganya harus ikut berubah.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "b2c-tugas-uas",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": [
+    // API Node.js yang dipakai Next.js
+    // https://developers.cloudflare.com/workers/configuration/compatibility-flags/#nodejs-compatibility-flag
+    "nodejs_compat",
+    // Izinkan fetch URL publik dari dalam worker
+    // https://developers.cloudflare.com/workers/configuration/compatibility-flags/#global-fetch-strictly-public
+    "global_fetch_strictly_public"
+  ],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "images": {
+    // Optimisasi gambar Next.js
+    // https://opennext.js.org/cloudflare/howtos/image
+    "binding": "IMAGES"
+  },
+  "services": [
+    {
+      // Self-reference service binding — WAJIB sama dengan `name` di atas.
+      // Dipakai adapter untuk routing/revalidasi internal.
+      // https://opennext.js.org/cloudflare/caching
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "b2c-tugas-uas"
+    }
+  ],
+  "observability": {
+    "enabled": true
+  }
+}
