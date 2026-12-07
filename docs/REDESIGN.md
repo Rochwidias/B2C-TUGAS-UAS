@@ -5,7 +5,7 @@
 > dokumen ini yang menyebut API, backend, database, rate limit, atau
 > `render.yaml` bersifat **HISTORIS** dan tidak lagi diimplementasikan.
 
-# REDESIGN — Aether Creative (kontrak terbaru, WAJIB dibaca semua agent)
+# REDESIGN — Aether Creative (arsip arah desain — skema konten poster masih dipakai)
 
 Sumber arah desain: slide **"CraftAI Studio.pdf"** (Canva, 6 halaman) yang berisi
 redesign ke **Aether Creative** — platform pembuatan **poster** untuk UMKM.
@@ -13,11 +13,12 @@ Dokumen ini menggantikan `../docs/SPEC.md` **sejauh bertentangan**; hal teknis
 yang tidak diubah di sini (keamanan, rate limit, layout kepemilikan file, error
 handling, aksesibilitas) tetap mengikuti SPEC.
 
-> **Kontrak terbaru: `docs/WHATSAPP-FLOW.md` (2026-11-25)** — AI dibuang total
-> (`POST /api/drafts`, Gemini, generator lokal, badge `engine`), konten poster
-> disusun editor manusia lewat back-office, pesanan & serah terima lewat
-> WhatsApp (`wa.me`). Di bagian mana pun dokumen ini masih menyebut AI/draft
-> generate, **WHATSAPP-FLOW-lah yang berlaku**.
+> **Status:** keputusan WHATSAPP-FLOW (2026-11-25) sudah dijalankan, lalu
+> digantikan kontrak berlaku [`FRONTEND-ONLY.md`](FRONTEND-ONLY.md) —
+> frontend-only, tanpa API/backend/database. Yang tetap dipakai dari dokumen
+> ini: skema konten poster (§4, `brand/theme/poster/points[3]`) dan identitas
+> Aether Creative. Bagian mana pun yang menyebut AI/draft generate sudah tidak
+> berlaku — konten disusun editor manusia lewat back-office.
 
 TIDAK boleh diubah: `../PLAN.md` dan `../index.html` — keduanya artefak
 Milestone 1 (CraftAI Studio) dan tetap dipertahankan apa adanya. Jangan

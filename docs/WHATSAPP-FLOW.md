@@ -5,7 +5,7 @@
 > dokumen ini yang menyebut API, backend, database, rate limit, atau
 > `render.yaml` bersifat **HISTORIS** dan tidak lagi diimplementasikan.
 
-# Kontrak: Ubah alur ke WhatsApp + buang AI (2026-11-25)
+# Keputusan: Ubah alur ke WhatsApp + buang AI (2026-11-25) — ARSIP, digantikan FRONTEND-ONLY.md
 
 Keputusan pemilik proyek:
 
@@ -17,7 +17,7 @@ Keputusan pemilik proyek:
 3. Eksekusi: 3 subagent paralel (backend, UI, dokumen+test), parent mengerjakan
    commit & push.
 
-## Kontrak API (semua pihak wajib mengikuti ini)
+## Kontrak API (ARSIP — sudah dihapus total, aplikasi sekarang tanpa API sama sekali)
 
 ### Dihapus
 - `POST /api/drafts` beserta seluruh engine: `backend/src/lib/ai.ts`,

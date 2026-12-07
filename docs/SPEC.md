@@ -5,19 +5,18 @@
 > dokumen ini yang menyebut API, backend, database, rate limit, atau
 > `render.yaml` bersifat **HISTORIS** dan tidak lagi diimplementasikan.
 
-# SPEC — CraftAI Studio (kontrak teknis, WAJIB dibaca semua agent)
+# SPEC — CraftAI Studio (ARSIP — kontrak teknis lama, tidak berlaku)
 
-> **KONTRAK TERBARU (berlaku sekarang):** [`WHATSAPP-FLOW.md`](WHATSAPP-FLOW.md)
-> — **AI dibuang total** (tidak ada `POST /api/drafts`, Gemini, generator lokal,
-> badge `engine`); konten poster disusun **editor manusia lewat back-office**;
-> pesanan & serah terima hasil lewat **WhatsApp (`wa.me`)**. Mana pun yang
-> bertentangan dengan WHATSAPP-FLOW, ikuti WHATSAPP-FLOW.
+> **KONTRAK BERLAKU SEKARANG:** [`FRONTEND-ONLY.md`](FRONTEND-ONLY.md)
+> (2026-11-25). AI sudah **dibuang total**; konten poster disusun editor
+> manusia lewat back-office; pesanan & serah terima lewat **WhatsApp (`wa.me`)**;
+> tidak ada API, backend, maupun database.
 >
-> **REDESIGN:** arah produk, identitas, paket harga, skema konten poster, endpoint
-> baru, dan halaman sudah diganti ke **Aether Creative** — kontraknya ada di
-> [`REDESIGN.md`](REDESIGN.md). Dokumen ini tetap berlaku **sejauh tidak
-> bertentangan** dengan REDESIGN.md (terutama hal keamanan, rate limit,
-> kepemilikan file, error handling, dan aksesibilitas).
+> **REDESIGN** (arsip arah desain) dan **WHATSAPP-FLOW** (arsip keputusan alur
+> WhatsApp) juga historis. Bagian dokumen ini yang tidak bertentangan dengan
+> FRONTEND-ONLY (keamanan, kepemilikan file, error handling, aksesibilitas)
+> masih dijadikan rujukan, tapi urutan rujukan selalu: FRONTEND-ONLY dulu,
+> sisanya arsip.
 
 Aplikasi UAS: **B2C Template Customization Service**. Customer pilih contoh poster →
 isi brief + kontak → pesanan dicatat di web → editor manusia menyusun konten poster
