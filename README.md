@@ -64,6 +64,7 @@ Back-office: `http://localhost:3000/admin/login` — masuk lewat **akun Google**
 | `AUTH_GOOGLE_ID` | wajib untuk login Google | — | OAuth client Google (nama env otomatis next-auth). |
 | `AUTH_GOOGLE_SECRET` | wajib untuk login Google | — | rahasia OAuth client Google. |
 | `ADMIN_GOOGLE_EMAILS` | wajib untuk admin | — | Allowlist email admin (comma-separated). Di luar daftar = role `customer`. |
+| `AUTH_URL` | wajib saat self-host di belakang proxy | — | Origin publik (mis. `https://aether.rochwidias.my.id`); tanpa ini URL callback Auth.js memakai host internal. |
 | `AUTH_TEST_LOGIN` | hanya suite/dev terkendali | — | Menyalakan Credentials provider (login test `admin@test.local`) untuk e2e. **Jangan diisi di produksi.** |
 
 Nama env Google memakai deteksi otomatis next-auth (`AUTH_GOOGLE_ID` /

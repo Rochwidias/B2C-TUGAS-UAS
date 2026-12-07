@@ -45,13 +45,36 @@ set Root Directory seperti saat masih ada `frontend/`). Tapi aplikasi ini
 memakai SSR — `src/proxy.ts` (gate admin) dan route dinamis — sehingga perlu
 adapter:
 
-- **Workers (SSR):** butuh `@opennextjs/cloudflare` + `wrangler.jsonc`
-  (`main: .opennext/worker.js`, flag `nodejs_compat`), lalu build/deploy lewat
-  `opennextjs-cloudflare`. Konfigurasi ini **belum ada** di repo.
+- **Workers (SSR):** dipakai sekarang — `@opennextjs/cloudflare` +
+  `wrangler.jsonc` (`main: .opennext/worker.js`, flag `nodejs_compat`) sudah ada
+  di repo; detail di bagian berikut.
 - **Pages (static):** hanya bisa bila aplikasi diubah ke `output: 'export'`;
   mode export tidak mendukung `proxy.ts`, jadi gate admin harus diganti dulu.
 
 Build settings: **root `/`**, build command `npm run build`.
+
+## Cloudflare Workers (deploy otomatis dari GitHub)
+
+Repo ini sudah membawa kontrak OpenNext: `wrangler.jsonc`, `open-next.config.ts`,
+dan `scripts/ci-prepare-build.mjs`. Project Workers Builds (`b2c-tugas-uas`)
+tidak mengisi *Build command* di dashboard, jadi `npm ci` menjalankan lifecycle
+`prepare` yang — hanya bila `WORKERS_CI=1` — mem-build `.open-next/` sebelum
+`npx wrangler deploy` berjalan. Di laptop `prepare` langsung keluar, jadi
+`npm install` tetap cepat.
+
+- Nama Worker **wajib** sama di tiga tempat: project dashboard, `name` di
+  `wrangler.jsonc`, dan `services[].service` (self-reference
+  `WORKER_SELF_REFERENCE`). Beda satu huruf = error 10143.
+- Env Auth.js untuk Worker diisi di dashboard (Settings → Variables and
+  Secrets): `AUTH_SECRET`, `AUTH_URL`, `ADMIN_GOOGLE_EMAILS`, `AUTH_GOOGLE_ID`,
+  `AUTH_GOOGLE_SECRET`, `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_WHATSAPP_NUMBER`.
+  `NEXT_PUBLIC_*` ter-bake saat build, jadi ubah = push ulang.
+- Deploy lokal: `npm run deploy` (build OpenNext + wrangler deploy); preview:
+  `npm run preview`.
+- Catatan: OpenNext menandai *Node.js middleware* sebagai eksperimental —
+  `src/proxy.ts` masuk kategori itu, jadi gate admin ikut bergantung pada
+  dukungan tersebut. Kalau gate di Worker tidak jalan, pakai jalur self-host
+  di bawah (terbukti lolos suite 25/25).
 
 ## Self-host (dipakai sekarang: `aether.rochwidias.my.id`)
 
